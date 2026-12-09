@@ -1,6 +1,7 @@
 package com.example.remoteapp.stats;
 
 import com.example.remoteapp.stats.dto.EventBriefResponse;
+import com.example.remoteapp.stats.dto.DeadlineResponse;
 import com.example.remoteapp.stats.dto.MyStatsResponse;
 import com.example.remoteapp.stats.dto.ProjectStatsResponse;
 import com.example.remoteapp.stats.dto.TaskBriefResponse;
@@ -50,7 +51,9 @@ public class StatsRepository {
                 select distinct t.id, t.project_id, t.title, t.status, t.priority, t.deadline
                 from tasks t
                 join task_assignees ta on ta.task_id = t.id
-                where ta.user_id = ? and t.deleted_at is null and t.status <> 'DONE'
+                join projects p on p.id = t.project_id and p.deleted_at is null
+                join project_members pm on pm.project_id = t.project_id and pm.user_id = ta.user_id
+                where ta.user_id = ? and t.deleted_at is null and t.parent_task_id is null and t.status <> 'DONE'
                   and t.deadline is not null and t.deadline < ?
                 order by t.deadline
                 """, (rs, rowNum) -> mapTask(rs), userId, Timestamp.from(before));
@@ -70,7 +73,9 @@ public class StatsRepository {
                 select distinct t.id, t.project_id, t.title, t.status, t.priority, t.deadline
                 from tasks t
                 join task_assignees ta on ta.task_id = t.id
-                where ta.user_id = ? and t.deleted_at is null and t.status <> 'DONE'
+                join projects p on p.id = t.project_id and p.deleted_at is null
+                join project_members pm on pm.project_id = t.project_id and pm.user_id = ta.user_id
+                where ta.user_id = ? and t.deleted_at is null and t.parent_task_id is null and t.status <> 'DONE'
                   and t.deadline is not null and t.deadline >= ? and t.deadline < ?
                 order by t.deadline
                 """, (rs, rowNum) -> mapTask(rs), userId, Timestamp.from(from), Timestamp.from(to));
@@ -89,7 +94,7 @@ public class StatsRepository {
         return jdbcTemplate.query("""
                 select id, title, start_time, end_time, task_id
                 from schedule_events
-                where user_id = ? and start_time >= ? and start_time < ?
+                where user_id = ? and end_time > ? and start_time < ?
                 order by start_time
                 """, (rs, rowNum) -> new EventBriefResponse(
                         rs.getObject("id", UUID.class),
@@ -98,6 +103,27 @@ public class StatsRepository {
                         rs.getTimestamp("end_time").toInstant(),
                         rs.getObject("task_id", UUID.class)),
                 userId, Timestamp.from(from), Timestamp.from(to));
+    }
+
+    /**
+     * Deadline cá nhân theo khoảng, chỉ gồm project còn hoạt động và còn membership.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2
+     */
+    public List<DeadlineResponse> findDeadlines(UUID userId, Instant from, Instant to, boolean includeDone) {
+        return jdbcTemplate.query("""
+                select t.id, t.project_id, p.name project_name, t.title, t.status, t.priority, t.deadline
+                from tasks t
+                join task_assignees ta on ta.task_id = t.id
+                join projects p on p.id = t.project_id and p.deleted_at is null
+                join project_members pm on pm.project_id = p.id and pm.user_id = ta.user_id
+                where ta.user_id = ? and t.deleted_at is null and t.parent_task_id is null
+                  and t.deadline >= ? and t.deadline < ? and (? or t.status <> 'DONE')
+                order by t.deadline, t.id
+                """, (rs, rowNum) -> new DeadlineResponse(rs.getObject("id", UUID.class),
+                rs.getObject("project_id", UUID.class), rs.getString("project_name"),
+                rs.getString("title"), rs.getString("status"), rs.getString("priority"),
+                rs.getTimestamp("deadline").toInstant()), userId, Timestamp.from(from),
+                Timestamp.from(to), includeDone);
     }
 
     /**

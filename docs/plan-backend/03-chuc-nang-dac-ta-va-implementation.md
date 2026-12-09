@@ -162,6 +162,13 @@
 **Implementation**
 - `StatsService.getToday`: `StatsRepository` (JdbcTemplate) query task theo assignee + sự kiện hôm nay → gộp vào `TodayResponse`.
 
+**Cập nhật 09/12/2026 cho lịch deadline**
+
+- `GET /me/deadlines?from=&to=&includeDone=false` trả task mình được giao có deadline trong `[from,to)`, tối đa 93 ngày. DTO có tên dự án để hiển thị lịch qua nhiều dự án.
+- Query loại checklist con, project đã soft delete và các task của project actor đã mất membership. `includeDone=true` hiển thị thêm task đã nghiệm thu.
+- Các nhóm task của `/me/today` cũng kiểm project còn hoạt động và membership hiện tại. Sự kiện hôm nay dùng overlap để bao gồm lịch qua đêm.
+- Mobile dùng tháng bắt đầu thứ Hai, marker theo ngày và agenda mở chi tiết task. Theme tối và sáng theo `docs/plan-cai-to/02-ui-va-dieu-huong.md`.
+
 ### D3. Thống kê (C01, C04, C05)
 
 **Đặc tả**

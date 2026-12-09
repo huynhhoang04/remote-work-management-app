@@ -4,6 +4,7 @@ import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
 import com.example.remoteapp.project.ProjectPermissionService;
 import com.example.remoteapp.stats.dto.MyStatsResponse;
+import com.example.remoteapp.stats.dto.DeadlineResponse;
 import com.example.remoteapp.stats.dto.ProjectStatsResponse;
 import com.example.remoteapp.stats.dto.TodayResponse;
 import java.time.Instant;
@@ -66,6 +67,19 @@ public class StatsService {
                 statsRepository.findAssignedDueBetween(actorId, startOfToday, startOfTomorrow),
                 statsRepository.findAssignedDueBetween(actorId, startOfTomorrow, upcomingEnd),
                 statsRepository.findEventsBetween(actorId, startOfToday, startOfTomorrow));
+    }
+
+    /**
+     * Lịch deadline của chính người dùng trong khoảng nửa mở tối đa 93 ngày.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2
+     */
+    @Transactional(readOnly = true)
+    public List<DeadlineResponse> getDeadlines(UUID actorId, Instant from, Instant to, boolean includeDone) {
+        if (from == null || to == null || !from.isBefore(to)
+                || to.isAfter(from.plus(93, ChronoUnit.DAYS))) {
+            throw new AppException(ErrorCode.STATS_RANGE_INVALID, "Khoảng lịch phải từ 1 đến 93 ngày");
+        }
+        return statsRepository.findDeadlines(actorId, from, to, includeDone);
     }
 
     /**

@@ -45,6 +45,25 @@ class StatsServiceTest {
         actorId = UUID.randomUUID();
     }
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2 */
+    @Test
+    void deadlines_rejectsEmptyAndOversizedRange() {
+        Instant from = Instant.parse("2026-12-01T00:00:00Z");
+        assertThatThrownBy(() -> statsService.getDeadlines(actorId, from, from, false))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> statsService.getDeadlines(actorId, from, from.plusSeconds(94L * 86400), false))
+                .isInstanceOf(AppException.class);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2 */
+    @Test
+    void deadlines_readsActorAndIncludesDoneOnlyWhenRequested() {
+        Instant from = Instant.parse("2026-12-01T00:00:00Z");
+        Instant to = from.plusSeconds(86400);
+        statsService.getDeadlines(actorId, from, to, true);
+        verify(statsRepository).findDeadlines(actorId, from, to, true);
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D3 */
     @Test
     void projectStats_computesPercentDone() {

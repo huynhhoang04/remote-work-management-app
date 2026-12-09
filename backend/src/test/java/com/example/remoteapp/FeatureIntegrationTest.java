@@ -79,6 +79,49 @@ class FeatureIntegrationTest {
     @Autowired private ChatWsController chatWsController;
     @Autowired @Qualifier("brokerChannel") private AbstractSubscribableChannel brokerChannel;
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2 */
+    @Test
+    void personalDeadlines_respectsWindowCompletionAndProjectDeletion() throws Exception {
+        String email = "calendar-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "Calendar Owner");
+        JsonNode session = login(email, "password-123");
+        String token = session.get("accessToken").asText();
+        String userId = session.get("user").get("id").asText();
+        String projectId = createProject(token, "Calendar project");
+        String from = "2026-12-01T00:00:00Z";
+        String to = "2027-01-01T00:00:00Z";
+        JsonNode task = objectMapper.readTree(mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"projectId\":\"" + projectId + "\",\"title\":\"Calendar task\","
+                        + "\"deadline\":\"2026-12-15T12:00:00Z\",\"assigneeIds\":[\"" + userId + "\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", from).param("to", to))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].projectName").value("Calendar project"));
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", "2026-12-15T12:00:00Z").param("to", "2026-12-15T12:00:01Z"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", from).param("to", "2026-12-15T12:00:00Z"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(patch("/api/v1/tasks/" + task.get("id").asText() + "/status")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DONE\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", from).param("to", to))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", from).param("to", to).param("includeDone", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(delete("/api/v1/projects/" + projectId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
+                .param("from", from).param("to", to).param("includeDone", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1, §F2 */
     @Test
     void creationTimestamps_arePresentInRestAndSerializedStompMessages() throws Exception {

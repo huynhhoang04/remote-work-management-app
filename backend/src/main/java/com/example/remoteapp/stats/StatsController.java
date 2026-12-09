@@ -2,6 +2,8 @@ package com.example.remoteapp.stats;
 
 import com.example.remoteapp.common.SecurityUtils;
 import com.example.remoteapp.stats.dto.MyStatsResponse;
+import com.example.remoteapp.stats.dto.DeadlineResponse;
+import java.util.List;
 import com.example.remoteapp.stats.dto.ProjectStatsResponse;
 import com.example.remoteapp.stats.dto.TodayResponse;
 import java.time.Instant;
@@ -44,6 +46,18 @@ public class StatsController {
     @GetMapping("/me/today")
     public ResponseEntity<TodayResponse> today() {
         return ResponseEntity.ok(statsService.getToday(SecurityUtils.currentUserId()));
+    }
+
+    /**
+     * Lịch deadline của người dùng qua các dự án đang tham gia.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2
+     */
+    @GetMapping("/me/deadlines")
+    public ResponseEntity<List<DeadlineResponse>> deadlines(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(defaultValue = "false") boolean includeDone) {
+        return ResponseEntity.ok(statsService.getDeadlines(SecurityUtils.currentUserId(), from, to, includeDone));
     }
 
     /**
