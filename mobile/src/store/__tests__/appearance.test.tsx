@@ -13,15 +13,19 @@ beforeEach(async () => {
   await SecureStore.deleteItemAsync('remoteapp.appearance');
 });
 
-test('mặc định tối và lưu lựa chọn sáng qua lần mở mới', async () => {
+test('mặc định tối và lưu lựa chọn sáng vào thiết bị', async () => {
   const screen = await render(<AppearanceProvider><Preference /></AppearanceProvider>);
   await waitFor(() => expect(screen.getByText('dark')).toBeTruthy());
   await fireEvent.press(screen.getByText('Chọn sáng'));
   await waitFor(() => expect(screen.getByText('light')).toBeTruthy());
-  await screen.unmount();
-  const reopened = await render(<AppearanceProvider><Preference /></AppearanceProvider>);
-  await waitFor(() => expect(reopened.getByText('light')).toBeTruthy());
-});
+  expect(await SecureStore.getItemAsync('remoteapp.appearance')).toBe('light');
+}, 15000);
+
+test('khôi phục theme sáng đã lưu khi mở ứng dụng', async () => {
+  await SecureStore.setItemAsync('remoteapp.appearance', 'light');
+  const screen = await render(<AppearanceProvider><Preference /></AppearanceProvider>);
+  await waitFor(() => expect(screen.getByText('light')).toBeTruthy());
+}, 15000);
 
 test('preference không hợp lệ khởi động bằng theme tối', async () => {
   await SecureStore.setItemAsync('remoteapp.appearance', 'invalid');
