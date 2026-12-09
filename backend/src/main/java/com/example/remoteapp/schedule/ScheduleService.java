@@ -58,14 +58,23 @@ public class ScheduleService {
         Instant start = from != null ? from : LocalDate.now(zone).atStartOfDay(zone).toInstant();
         Instant end = to != null ? to : LocalDate.now(zone).plusDays(DEFAULT_RANGE_DAYS)
                 .atStartOfDay(zone).toInstant();
-        if (start.isAfter(end)) {
+        if (!start.isBefore(end)) {
             throw new AppException(ErrorCode.SCHEDULE_TIME_INVALID,
                     "Khoảng thời gian không hợp lệ");
         }
-        return eventRepository.findByUserIdAndStartTimeBetweenOrderByStartTimeAsc(actorId, start, end)
+        return eventRepository.findOverlapping(actorId, start, end)
                 .stream()
                 .map(ScheduleEventResponse::from)
                 .toList();
+    }
+
+    /**
+     * Đọc một sự kiện của chính người dùng.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1
+     */
+    @Transactional(readOnly = true)
+    public ScheduleEventResponse get(UUID eventId, UUID actorId) {
+        return ScheduleEventResponse.from(findOwned(eventId, actorId));
     }
 
     /**
@@ -85,6 +94,7 @@ public class ScheduleService {
         }
         ScheduleEvent event = new ScheduleEvent();
         event.setUserId(actorId);
+        event.setBlocksAssignment(true);
         apply(event, request);
         eventRepository.save(event);
         return ScheduleEventResponse.from(event);
@@ -103,12 +113,13 @@ public class ScheduleService {
     @Transactional
     public ScheduleEventResponse update(UUID eventId, UUID actorId, ScheduleEventRequest request) {
         ScheduleEvent event = findOwned(eventId, actorId);
+        checkVersion(event, request.version());
         validateWindow(request.startTime(), request.endTime());
         if (request.taskId() != null) {
             taskService.requireAccessible(request.taskId(), actorId);
         }
         apply(event, request);
-        eventRepository.save(event);
+        eventRepository.saveAndFlush(event);
         return ScheduleEventResponse.from(event);
     }
 
@@ -121,8 +132,10 @@ public class ScheduleService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1
      */
     @Transactional
-    public void delete(UUID eventId, UUID actorId) {
-        eventRepository.delete(findOwned(eventId, actorId));
+    public void delete(UUID eventId, UUID actorId, Long version) {
+        ScheduleEvent event = findOwned(eventId, actorId);
+        checkVersion(event, version);
+        eventRepository.delete(event);
     }
 
     /**
@@ -138,6 +151,13 @@ public class ScheduleService {
         event.setStartTime(request.startTime());
         event.setEndTime(request.endTime());
         event.setTaskId(request.taskId());
+        if (request.blocksAssignment() != null) event.setBlocksAssignment(request.blocksAssignment());
+    }
+
+    private void checkVersion(ScheduleEvent event, Long version) {
+        if (version != null && version != event.getVersion()) {
+            throw new AppException(ErrorCode.SCHEDULE_VERSION_CONFLICT, "Lịch vừa được cập nhật, vui lòng tải lại");
+        }
     }
 
     /**

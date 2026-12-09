@@ -57,9 +57,9 @@ export const tasksApi = {
     return api.patch<void>(`/tasks/${taskId}/position`, { status, position }).then(() => undefined);
   },
 
-  setAssignees(taskId: string, assigneeIds: string[]): Promise<TaskDto> {
+  setAssignees(taskId: string, assigneeIds: string[], version?: number, reason?: string, clientRequestId?: string): Promise<TaskDto> {
     return api
-      .patch<TaskDto>(`/tasks/${taskId}/assignees`, { assigneeIds })
+      .patch<TaskDto>(`/tasks/${taskId}/assignees`, { assigneeIds, version, reason, clientRequestId })
       .then((response) => response.data);
   },
 

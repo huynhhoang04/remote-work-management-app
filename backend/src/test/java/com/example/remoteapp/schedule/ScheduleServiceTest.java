@@ -44,7 +44,7 @@ class ScheduleServiceTest {
     @Test
     void create_rejectsEndBeforeStart() {
         Instant start = Instant.parse("2026-11-01T09:00:00Z");
-        ScheduleEventRequest request = new ScheduleEventRequest("Hop", null, start, start, null);
+        ScheduleEventRequest request = new ScheduleEventRequest("Hop", null, start, start, null, null, null);
 
         assertThatThrownBy(() -> scheduleService.create(actorId, request))
                 .isInstanceOfSatisfying(AppException.class,
@@ -58,7 +58,7 @@ class ScheduleServiceTest {
         UUID eventId = UUID.randomUUID();
         when(eventRepository.findByIdAndUserId(eventId, actorId)).thenReturn(Optional.empty());
         ScheduleEventRequest request = new ScheduleEventRequest("Hop", null,
-                Instant.parse("2026-11-01T09:00:00Z"), Instant.parse("2026-11-01T10:00:00Z"), null);
+                Instant.parse("2026-11-01T09:00:00Z"), Instant.parse("2026-11-01T10:00:00Z"), null, null, null);
 
         assertThatThrownBy(() -> scheduleService.update(eventId, actorId, request))
                 .isInstanceOfSatisfying(AppException.class,
@@ -71,7 +71,7 @@ class ScheduleServiceTest {
     void create_validatesLinkedTaskAccess() {
         UUID taskId = UUID.randomUUID();
         ScheduleEventRequest request = new ScheduleEventRequest("Hop", null,
-                Instant.parse("2026-11-01T09:00:00Z"), Instant.parse("2026-11-01T10:00:00Z"), taskId);
+                Instant.parse("2026-11-01T09:00:00Z"), Instant.parse("2026-11-01T10:00:00Z"), taskId, null, null);
         when(eventRepository.save(any(ScheduleEvent.class))).thenAnswer(invocation -> {
             ScheduleEvent saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());

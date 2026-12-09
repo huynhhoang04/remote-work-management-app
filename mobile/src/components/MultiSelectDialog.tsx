@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Checkbox, Dialog, Portal, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { STR } from '@/utils/constants';
 import { spacing } from '../theme/tokens';
 
 export interface SelectOption {
@@ -17,6 +18,9 @@ interface Props {
   onClose: () => void;
   onConfirm: (ids: string[]) => void;
   confirmLabel?: string;
+  loading?: boolean;
+  children?: React.ReactNode;
+  helper?: React.ReactNode;
 }
 
 /** Dialog chọn nhiều (assignee/nhãn/task liên kết). */
@@ -27,7 +31,10 @@ export function MultiSelectDialog({
   selectedIds,
   onClose,
   onConfirm,
-  confirmLabel = 'Xong',
+  confirmLabel = STR.common.done,
+  loading = false,
+  children,
+  helper,
 }: Props) {
   const theme = useTheme();
   const [selected, setSelected] = useState<string[]>(selectedIds);
@@ -58,11 +65,12 @@ export function MultiSelectDialog({
 
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onClose} style={styles.dialog}>
+      <Dialog visible={visible} onDismiss={onClose} dismissable={!loading} style={styles.dialog}>
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
+          {helper}
           <Searchbar
-            placeholder="Tìm…"
+            placeholder={STR.common.search}
             value={query}
             onChangeText={setQuery}
             style={styles.search}
@@ -71,7 +79,7 @@ export function MultiSelectDialog({
           <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
             {filtered.length === 0 ? (
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, padding: spacing.md }}>
-                Không có lựa chọn
+                {STR.common.noData}
               </Text>
             ) : (
               filtered.map((option) => {
@@ -94,10 +102,11 @@ export function MultiSelectDialog({
               })
             )}
           </ScrollView>
+          {children}
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onClose}>Huỷ</Button>
-          <Button mode="contained" onPress={() => onConfirm(selected)}>
+          <Button disabled={loading} onPress={onClose}>{STR.cancel}</Button>
+          <Button mode="contained" loading={loading} disabled={loading} onPress={() => onConfirm(selected)}>
             {confirmLabel}
           </Button>
         </Dialog.Actions>
@@ -108,10 +117,10 @@ export function MultiSelectDialog({
 
 const styles = StyleSheet.create({
   dialog: { maxHeight: '80%' },
-  content: { paddingBottom: 0 },
+  content: { paddingBottom: 0, flexShrink: 1 },
   search: { marginBottom: spacing.sm },
   searchInput: { fontSize: 14 },
-  list: { maxHeight: 340 },
+  list: { maxHeight: 340, flexShrink: 1 },
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   optionBody: { flex: 1 },
 });

@@ -14,6 +14,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Nghiệp vụ trung tâm thông báo + đẩy push/WS (plan 03 §E2).
@@ -80,8 +82,19 @@ public class NotificationService {
         notificationRepository.save(notification);
 
         NotificationResponse payload = NotificationResponse.from(notification);
-        sendRealtime(userId, payload);
-        push(userId, title, body, refType, refId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+                @Override
+                public void afterCommit() {
+                    sendRealtime(userId, payload);
+                    push(userId, title, body, refType, refId);
+                }
+            });
+        } else {
+            sendRealtime(userId, payload);
+            push(userId, title, body, refType, refId);
+        }
     }
 
     /**

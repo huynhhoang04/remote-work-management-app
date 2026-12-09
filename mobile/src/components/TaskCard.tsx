@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Card, Icon, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Icon, Text, useTheme } from 'react-native-paper';
 import { radius, spacing } from '../theme/tokens';
 import type { TaskDto } from '../types/api';
+import { STR } from '../utils/constants';
 import { formatDate, isOverdue } from '../utils/format';
 import { AssigneeAvatars } from './AssigneeAvatars';
 import { LabelChip, TaskPriorityChip } from './TaskChips';
@@ -12,10 +13,11 @@ interface Props {
   onPress?: (task: TaskDto) => void;
   onLongPress?: (task: TaskDto) => void;
   compact?: boolean;
+  onTransfer?: (task: TaskDto) => void;
 }
 
 /** Card task trong Kanban/danh sách — deadline đỏ khi quá hạn. */
-export function TaskCard({ task, onPress, onLongPress, compact = false }: Props) {
+export function TaskCard({ task, onPress, onLongPress, onTransfer, compact = false }: Props) {
   const theme = useTheme();
   const overdue = task.status !== 'DONE' && isOverdue(task.deadline);
   const doneSubtasks = task.subtasks.filter((item) => item.done).length;
@@ -80,6 +82,7 @@ export function TaskCard({ task, onPress, onLongPress, compact = false }: Props)
 
         <View style={styles.priority}>
           <TaskPriorityChip priority={task.priority} />
+          {onTransfer ? <Button compact onPress={() => onTransfer(task)}>{STR.tasks.transfer}</Button> : null}
         </View>
       </Card.Content>
     </Card>
@@ -101,5 +104,5 @@ const styles = StyleSheet.create({
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap', flex: 1 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  priority: { position: 'absolute', top: spacing.sm, right: spacing.sm, opacity: 0.9 },
+  priority: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm },
 });

@@ -1,6 +1,7 @@
 package com.example.remoteapp.task.dto;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,5 +13,5 @@ import java.util.UUID;
  */
 public record AssigneesRequest(
         @NotNull(message = "Danh sách assignee không được để trống")
-        List<UUID> assigneeIds) {
+        List<UUID> assigneeIds, Long version, @Size(max = 1000) String reason, UUID clientRequestId) {
 }

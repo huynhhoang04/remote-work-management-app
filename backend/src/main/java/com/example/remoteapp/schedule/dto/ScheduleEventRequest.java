@@ -30,5 +30,5 @@ public record ScheduleEventRequest(
         @NotNull(message = "Thời điểm kết thúc không được để trống")
         Instant endTime,
 
-        UUID taskId) {
+        UUID taskId, Boolean blocksAssignment, Long version) {
 }

@@ -79,6 +79,87 @@ class FeatureIntegrationTest {
     @Autowired private ChatWsController chatWsController;
     @Autowired @Qualifier("brokerChannel") private AbstractSubscribableChannel brokerChannel;
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
+    @Test
+    void transfer_requiresReasonAcrossBothRoutesAndReplaysReceipt() throws Exception {
+        String ownerEmail = "transfer-owner-" + UUID.randomUUID() + "@example.com";
+        String memberEmail = "transfer-member-" + UUID.randomUUID() + "@example.com";
+        register(ownerEmail, "password-123", "Owner");
+        register(memberEmail, "password-123", "Member");
+        JsonNode owner = login(ownerEmail, "password-123");
+        JsonNode member = login(memberEmail, "password-123");
+        String token = owner.get("accessToken").asText();
+        String memberToken = member.get("accessToken").asText();
+        String ownerId = owner.get("user").get("id").asText();
+        String memberId = member.get("user").get("id").asText();
+        String projectId = createProject(token, "Transfer project");
+        String code = createInvite(token, projectId);
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization", "Bearer " + memberToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+        JsonNode task = objectMapper.readTree(mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"projectId\":\"" + projectId + "\",\"title\":\"Transfer task\",\"assigneeIds\":[\"" + ownerId + "\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String taskId = task.get("id").asText();
+        String target = "\"assigneeIds\":[\"" + memberId + "\"],\"version\":0";
+        mockMvc.perform(patch("/api/v1/tasks/" + taskId + "/assignees")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{" + target + "}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TASK_ASSIGNMENT_REASON_REQUIRED"));
+        mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{" + target + "}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TASK_ASSIGNMENT_REASON_REQUIRED"));
+        String requestId = UUID.randomUUID().toString();
+        String body = "{" + target + ",\"reason\":\"Đổi phụ trách\",\"clientRequestId\":\"" + requestId + "\"}";
+        JsonNode saved = objectMapper.readTree(mockMvc.perform(patch("/api/v1/tasks/" + taskId + "/assignees")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.assignees[0].userId").value(memberId))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(saved.get("version").asLong()).isGreaterThan(0);
+        mockMvc.perform(patch("/api/v1/tasks/" + taskId + "/assignees")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(saved.get("version").asLong()));
+        mockMvc.perform(patch("/api/v1/tasks/" + taskId + "/assignees")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content(body.replace("Đổi phụ trách", "Nội dung khác")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + memberToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
+    @Test
+    void availability_usesOverlapAndReturnsOnlyBusyTimes() throws Exception {
+        String email = "busy-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "Busy Owner");
+        JsonNode session = login(email, "password-123");
+        String token = session.get("accessToken").asText();
+        String actorId = session.get("user").get("id").asText();
+        String projectId = createProject(token, "Busy project");
+        mockMvc.perform(post("/api/v1/schedule/events").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Private title\",\"description\":\"Private description\",\"startTime\":\"2026-12-09T14:00:00Z\",\"endTime\":\"2026-12-09T16:00:00Z\",\"blocksAssignment\":true}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.blocksAssignment").value(true));
+        mockMvc.perform(post("/api/v1/schedule/events").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Note\",\"startTime\":\"2026-12-09T15:00:00Z\",\"endTime\":\"2026-12-09T17:00:00Z\",\"blocksAssignment\":false}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/v1/schedule/events").header("Authorization", "Bearer " + token)
+                .param("from", "2026-12-09T15:00:00Z").param("to", "2026-12-09T16:00:00Z"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        String prefix = "{\"userIds\":[\"" + actorId + "\"],\"from\":\"";
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/availability")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content(prefix + "2026-12-09T15:00:00Z\",\"to\":\"2026-12-09T16:00:00Z\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.members[0].busyIntervals.length()").value(1))
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].startTime").value("2026-12-09T14:00:00Z"))
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].title").doesNotExist())
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].description").doesNotExist());
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/availability")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content(prefix + "2026-12-09T16:00:00Z\",\"to\":\"2026-12-09T17:00:00Z\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.members[0].busyIntervals.length()").value(0));
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1, §F1 */
     @Test
     void projectBoardsAndChannels_keepDefaultAndSeparateTasks() throws Exception {

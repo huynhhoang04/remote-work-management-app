@@ -163,6 +163,9 @@ export const STR = {
     startDate: 'Bắt đầu',
     deadline: 'Hạn hoàn thành',
     assignees: 'Người thực hiện',
+    transfer: 'Chuyển',
+    assignmentReason: 'Lý do chuyển người thực hiện',
+    reasonRequired: 'Nhập lý do khi gỡ hoặc chuyển người đang thực hiện',
     labels: 'Nhãn',
     noAssignees: 'Chưa gán ai',
     noLabels: 'Chưa có nhãn',
@@ -223,6 +226,13 @@ export const STR = {
 
   schedule: {
     title: 'Lịch cá nhân',
+    blocksAssignment: 'Báo bận khi được giao việc',
+    busy: 'Có lịch bận',
+    available: 'Rảnh trong khoảng kiểm tra',
+    checking: 'Đang kiểm tra lịch bận…',
+    unavailable: 'Chưa kiểm tra được lịch bận',
+    chooseWindow: 'Chọn thời gian công việc để xem lịch bận',
+    canAssign: 'Bạn vẫn có thể giao việc khi thành viên có lịch bận.',
     monthTitle: 'Lịch tháng',
     agenda: 'Sự kiện trong ngày',
     empty: 'Không có sự kiện',

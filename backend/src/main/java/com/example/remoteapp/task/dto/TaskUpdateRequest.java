@@ -37,5 +37,5 @@ public record TaskUpdateRequest(
         List<UUID> labelIds,
         List<UUID> assigneeIds,
         Double position,
-        Long version, UUID boardId) {
+        Long version, UUID boardId, @Size(max = 1000) String assignmentReason, UUID clientRequestId) {
 }

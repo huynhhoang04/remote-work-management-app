@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import type { ScheduleEventPayload } from '../../types/api';
 import { scheduleApi } from '../../api/schedule';
 
@@ -11,16 +10,11 @@ export function useScheduleEvents(from: string, to: string) {
   });
 }
 
-/** Lấy một sự kiện theo id (backend không có endpoint đơn) — quét khoảng ±2 năm. */
+/** Đọc sự kiện cá nhân theo id, backend kiểm quyền sở hữu. */
 export function useScheduleEvent(eventId: string) {
   return useQuery({
     queryKey: ['schedule', 'event', eventId],
-    queryFn: async () => {
-      const from = dayjs().subtract(2, 'year').startOf('year').toISOString();
-      const to = dayjs().add(2, 'year').endOf('year').toISOString();
-      const events = await scheduleApi.list(from, to);
-      return events.find((event) => event.id === eventId) ?? null;
-    },
+    queryFn: () => scheduleApi.get(eventId),
     enabled: Boolean(eventId),
   });
 }
@@ -31,6 +25,7 @@ function useInvalidateSchedule() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['schedule'] }),
       queryClient.invalidateQueries({ queryKey: ['today'] }),
+      queryClient.invalidateQueries({ queryKey: ['availability'] }),
     ]);
   };
 }
@@ -55,7 +50,7 @@ export function useUpdateScheduleEvent() {
 export function useDeleteScheduleEvent() {
   const invalidate = useInvalidateSchedule();
   return useMutation({
-    mutationFn: (eventId: string) => scheduleApi.remove(eventId),
+    mutationFn: ({ eventId, version }: { eventId: string; version?: number }) => scheduleApi.remove(eventId, version),
     onSuccess: invalidate,
   });
 }

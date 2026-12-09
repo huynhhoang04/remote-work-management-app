@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { Button, Checkbox, Chip, Divider, Text, useTheme } from 'react-native-paper';
@@ -6,6 +6,7 @@ import { AppButton } from '../../components/AppButton';
 import { ChoiceRow } from '../../components/ChoiceRow';
 import { ControlledField } from '../../components/ControlledField';
 import { DateTimeField } from '../../components/DateTimeField';
+import { AssigneeDialog } from '../../components/AssigneeDialog';
 import { MultiSelectDialog } from '../../components/MultiSelectDialog';
 import { useBoards, useLabels } from '../../features/tasks/hooks';
 import { useMembers } from '../../features/projects/hooks';
@@ -14,6 +15,7 @@ import type { CreateTaskPayload, TaskDto, TaskPriority, TaskStatus } from '../..
 import { STR } from '../../utils/constants';
 import { zodResolver } from '../../utils/zodResolver';
 import { taskTextSchema } from '../../schemas/task';
+import { createClientMessageId } from '../../utils/id';
 import { toDate } from '../../utils/format';
 import { TaskPriorityChip, TaskStatusChip } from '../../components/TaskChips';
 
@@ -51,6 +53,7 @@ const PRIORITY_OPTIONS: { value: TaskPriority; label: string }[] = (
  */
 export function TaskForm({ projectId, boardId, initial, submitting = false, readOnly = false, onSubmit }: Props) {
   const theme = useTheme();
+  const requestReceipt = useRef<{ fingerprint: string; id: string } | null>(null);
   const members = useMembers(projectId);
   const labels = useLabels(projectId);
   const boards = useBoards(projectId);
@@ -73,6 +76,7 @@ export function TaskForm({ projectId, boardId, initial, submitting = false, read
   const [assigneeIds, setAssigneeIds] = useState<string[]>(initial?.assignees.map((item) => item.userId) ?? []);
   const [labelIds, setLabelIds] = useState<string[]>(initial?.labels.map((item) => item.id) ?? []);
   const [assigneeDialog, setAssigneeDialog] = useState(false);
+  const [assignmentReason, setAssignmentReason] = useState('');
   const [labelDialog, setLabelDialog] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
 
@@ -88,11 +92,6 @@ export function TaskForm({ projectId, boardId, initial, submitting = false, read
     setAssigneeIds(initial?.assignees.map((item) => item.userId) ?? []);
     setLabelIds(initial?.labels.map((item) => item.id) ?? []);
   }, [initial, form, boardId]);
-
-  const memberOptions = useMemo(
-    () => (members.data ?? []).map((member) => ({ id: member.userId, label: member.fullName, description: member.email })),
-    [members.data],
-  );
 
   const labelOptions = useMemo(
     () => (labels.data ?? []).map((label) => ({ id: label.id, label: label.name })),
@@ -116,9 +115,17 @@ export function TaskForm({ projectId, boardId, initial, submitting = false, read
       startDate: hasStart ? startDate.toISOString() : null,
       deadline: hasDeadline ? deadline.toISOString() : null,
       assigneeIds,
+      assignmentReason: assignmentReason || undefined,
       labelIds,
       version: initial?.version,
     };
+    if (initial) {
+      const fingerprint = JSON.stringify(payload);
+      if (requestReceipt.current?.fingerprint !== fingerprint) {
+        requestReceipt.current = { fingerprint, id: createClientMessageId() };
+      }
+      payload.clientRequestId = requestReceipt.current.id;
+    }
     onSubmit(payload);
   });
 
@@ -253,17 +260,12 @@ export function TaskForm({ projectId, boardId, initial, submitting = false, read
         <TaskPriorityChip priority={priority} />
       </View>
 
-      <MultiSelectDialog
-        visible={assigneeDialog}
-        title={STR.tasks.selectAssignees}
-        options={memberOptions}
-        selectedIds={assigneeIds}
-        onClose={() => setAssigneeDialog(false)}
-        onConfirm={(ids) => {
-          setAssigneeIds(ids);
-          setAssigneeDialog(false);
-        }}
-      />
+      <AssigneeDialog visible={assigneeDialog} projectId={projectId} members={members.data ?? []}
+        selectedIds={assigneeIds} originalIds={initial?.assignees.map((item) => item.userId) ?? []}
+        initialReason={assignmentReason} startDate={hasStart ? startDate.toISOString() : null}
+        deadline={hasDeadline ? deadline.toISOString() : null} onClose={() => setAssigneeDialog(false)}
+        onConfirm={(ids, reason) => { setAssigneeIds(ids); setAssignmentReason(reason); setAssigneeDialog(false); }} />
+
       <MultiSelectDialog
         visible={labelDialog}
         title={STR.tasks.selectLabels}
@@ -281,6 +283,7 @@ export function TaskForm({ projectId, boardId, initial, submitting = false, read
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   const theme = useTheme();
+  const requestReceipt = useRef<{ fingerprint: string; id: string } | null>(null);
   return (
     <View style={styles.dateRow}>
       <Text variant="labelLarge" style={[styles.dateLabel, { color: theme.colors.onSurfaceVariant }]}>

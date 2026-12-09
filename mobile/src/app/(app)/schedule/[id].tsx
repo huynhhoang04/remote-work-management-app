@@ -44,7 +44,7 @@ export default function EditScheduleEventScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteEvent.mutateAsync(id);
+            await deleteEvent.mutateAsync({ eventId: id, version: event.data?.version });
             show(STR.common.deleted);
             router.back();
           } catch (error) {

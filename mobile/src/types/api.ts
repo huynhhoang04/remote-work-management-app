@@ -137,6 +137,8 @@ export interface CommentDto {
 
 export interface CreateTaskPayload {
   boardId?: string;
+  assignmentReason?: string;
+  clientRequestId?: string;
   projectId: string;
   title: string;
   description?: string;
@@ -158,6 +160,8 @@ export type UpdateTaskPayload = Omit<CreateTaskPayload, 'projectId'>;
 // ---------------------------------------------------------------------------
 
 export interface ScheduleEventDto {
+  blocksAssignment?: boolean;
+  version?: number;
   id: string;
   title: string;
   description?: string | null;
@@ -168,11 +172,18 @@ export interface ScheduleEventDto {
 }
 
 export interface ScheduleEventPayload {
+  blocksAssignment?: boolean;
+  version?: number;
   title: string;
   description?: string | null;
   startTime: string;
   endTime: string;
   taskId?: string | null;
+}
+
+export interface AvailabilityDto {
+  checkedAt: string;
+  members: { userId: string; busyIntervals: { startTime: string; endTime: string }[] }[];
 }
 
 export interface TaskBriefDto {

@@ -38,6 +38,7 @@ import {
   useUploadAttachment,
   useComments,
 } from '@/features/tasks/hooks';
+import { TaskTransferDialog } from '@/features/tasks/TaskTransferDialog';
 import { useSession } from '@/store/session';
 import { radius, spacing } from '@/theme/tokens';
 import type { CommentDto, FileDto, TaskStatus } from '@/types/api';
@@ -66,6 +67,7 @@ export default function TaskDetailScreen() {
   const { show } = useSnackbar();
   const { user } = useSession();
 
+  const [transferVisible, setTransferVisible] = useState(false);
   const task = useTask(id);
   const project = useProject(task.data?.projectId ?? '');
   const members = useMembers(task.data?.projectId ?? '');
@@ -267,6 +269,7 @@ export default function TaskDetailScreen() {
               </View>
             ) : null}
 
+            {canWrite ? <Button onPress={() => setTransferVisible(true)}>{STR.tasks.transfer}</Button> : null}
             {value.labels.length > 0 ? (
               <View style={styles.chipRow}>
                 {value.labels.map((label) => (
@@ -501,6 +504,7 @@ export default function TaskDetailScreen() {
         <View style={styles.bottomSpace} />
       </ScrollView>
 
+      {transferVisible ? <TaskTransferDialog task={value} onClose={() => setTransferVisible(false)} /> : null}
       <MultiSelectDialog
         visible={mentionDialog}
         title={STR.tasks.mention}

@@ -130,7 +130,7 @@ controller  →  service  →  repository (Spring Data JPA)  →  entity
 | user | file (upload avatar) |
 | project | user (ghép tên thành viên), audit (PROJECT_*, MEMBER_*, INVITE_*) |
 | task | project (ProjectPermissionService/ProjectService), user, file, notification, audit |
-| schedule | user, task (validate `taskId` liên kết) |
+| schedule | user, task (validate `taskId` liên kết), project (kiểm quyền free/busy và target membership qua public service) |
 | stats | chỉ **đọc** bảng của task/project/schedule bằng query tổng hợp riêng (StatsRepository) |
 | chat | project, user, file, notification, audit |
 | notification | user (lấy device token); **đọc** bảng task/task_assignees bằng query tổng hợp riêng cho reminder |

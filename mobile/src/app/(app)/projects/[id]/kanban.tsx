@@ -15,6 +15,7 @@ import { useMembers, useProject } from '@/features/projects/hooks';
 import { useBoards, useChangeTaskPosition, useLabels, useProjectTasks } from '@/features/tasks/hooks';
 import { spacing, statusColors } from '@/theme/tokens';
 import type { TaskDto, TaskPriority, TaskStatus } from '@/types/api';
+import { TaskTransferDialog } from '@/features/tasks/TaskTransferDialog';
 import { useSession } from '@/store/session';
 import { STR } from '@/utils/constants';
 
@@ -48,6 +49,7 @@ export default function ProjectKanbanScreen() {
 
   const [view, setView] = useState<'board' | 'list'>('board');
   const [query, setQuery] = useState('');
+  const [transferTask, setTransferTask] = useState<TaskDto | null>(null);
   const [priority, setPriority] = useState<string | undefined>();
   const [assignee, setAssignee] = useState<string | undefined>();
   const [label, setLabel] = useState<string | undefined>();
@@ -171,12 +173,12 @@ export default function ProjectKanbanScreen() {
           <AppButton label={STR.common.clear} icon="filter-off-outline" onPress={clearFilters} />
         </StateView>
       ) : view === 'board' ? (
-        <KanbanBoard tasks={filtered} onOpenTask={openTask} onMoveTask={handleMove} readOnly={!canWrite} />
+        <KanbanBoard tasks={filtered} onOpenTask={openTask} onMoveTask={handleMove} readOnly={!canWrite} onTransfer={setTransferTask} />
       ) : (
         <SectionList
           sections={sections}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <TaskCard task={item} onPress={openTask} />}
+          renderItem={({ item }) => <TaskCard task={item} onPress={openTask} onTransfer={canWrite ? setTransferTask : undefined} />}
           renderSectionHeader={({ section }) => (
             <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
               <View style={[styles.dot, { backgroundColor: statusColors[section.status] }]} />
@@ -200,6 +202,7 @@ export default function ProjectKanbanScreen() {
         />
       )}
 
+      {transferTask ? <TaskTransferDialog task={transferTask} onClose={() => setTransferTask(null)} /> : null}
       {canWrite ? (
         <FAB
           icon="plus"

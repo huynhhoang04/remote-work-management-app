@@ -292,3 +292,8 @@ Lịch deadline gọi `/me/deadlines` bằng TanStack Query, chọn ngày để 
 
 
 Trang dự án cải tổ hiển thị danh sách Kênh chat và Bảng công việc. OWNER/ADMIN tạo, đổi tên và xóa qua dialog có xác nhận. Thành viên truy cập từng board bằng `boardId`, task mới mang boardId theo ngữ cảnh. Form sửa task cho đổi bảng trong cùng dự án, checklist con theo bảng cha. Header chat dẫn đến cài đặt kênh với đổi tên/xóa và danh sách thành viên theo dự án.
+
+
+Lịch cá nhân có lựa chọn Báo bận khi được giao việc và gọi GET event theo id. Form tạo/sửa task và cửa sổ Chuyển dùng chung `AssigneeDialog`, hiển thị khoảng bận và vẫn cho chọn. Khoảng dài chia thành cửa sổ 93 ngày, nhóm thành viên tối đa 50 mỗi request. Trước xác nhận dialog refetch có timeout, lỗi availability vẫn cho tiếp tục.
+
+Khi gỡ người đang thực hiện cần lý do. Task form/transfer giữ clientRequestId theo draft để gửi lại. API assignee nhận version và reason. TaskTransferDialog gặp version conflict tải phiên bản mới, giữ lựa chọn/lý do để người dùng xem lại và xác nhận.

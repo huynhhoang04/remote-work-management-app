@@ -17,7 +17,7 @@ import java.util.UUID;
  * @reference docs/plan-backend/02-danh-sach-api.md §6
  */
 public record ScheduleEventResponse(UUID id, String title, String description, Instant startTime,
-                                    Instant endTime, UUID taskId, Instant createdAt) {
+                                    Instant endTime, UUID taskId, Instant createdAt, boolean blocksAssignment, long version) {
 
     /**
      * Ánh xạ entity sang DTO.
@@ -28,6 +28,7 @@ public record ScheduleEventResponse(UUID id, String title, String description, I
      */
     public static ScheduleEventResponse from(ScheduleEvent event) {
         return new ScheduleEventResponse(event.getId(), event.getTitle(), event.getDescription(),
-                event.getStartTime(), event.getEndTime(), event.getTaskId(), event.getCreatedAt());
+                event.getStartTime(), event.getEndTime(), event.getTaskId(), event.getCreatedAt(),
+                event.isBlocksAssignment(), event.getVersion());
     }
 }

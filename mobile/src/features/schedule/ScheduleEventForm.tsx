@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Button, Chip, Divider, Text, useTheme } from 'react-native-paper';
+import { Button, Checkbox, Chip, Divider, Text, useTheme } from 'react-native-paper';
 import { AppButton } from '../../components/AppButton';
 import { ControlledField } from '../../components/ControlledField';
 import { DateTimeField } from '../../components/DateTimeField';
@@ -57,6 +57,7 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
   const [startTime, setStartTime] = useState(start);
   const [endDate, setEndDate] = useState(end);
   const [endTime, setEndTime] = useState(end);
+  const [blocksAssignment, setBlocksAssignment] = useState(initial ? initial.blocksAssignment ?? false : true);
   const [taskId, setTaskId] = useState<string | null>(initial?.taskId ?? null);
   const [taskDialog, setTaskDialog] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
     setEndDate(baseEnd);
     setEndTime(baseEnd);
     setTaskId(initial?.taskId ?? null);
+    setBlocksAssignment(initial ? initial.blocksAssignment ?? false : true);
   }, [initial, form]);
 
   const taskQueries = useQueries({
@@ -108,6 +110,8 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
       startTime: startValue.toISOString(),
       endTime: endValue.toISOString(),
       taskId: taskId || null,
+      blocksAssignment,
+      version: initial?.version,
     });
   });
 
@@ -132,6 +136,7 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
         multiline
       />
 
+      <Checkbox.Item label={STR.schedule.blocksAssignment} status={blocksAssignment ? 'checked' : 'unchecked'} onPress={() => setBlocksAssignment((value) => !value)} />
       <Divider style={styles.divider} />
 
       <Text variant="labelLarge" style={[styles.section, { color: theme.colors.onSurfaceVariant }]}>

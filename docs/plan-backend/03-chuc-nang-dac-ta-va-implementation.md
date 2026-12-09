@@ -132,6 +132,10 @@ Mỗi project có nhiều `TaskBoard`, một bảng mặc định “Công việ
 - `PATCH /tasks/{id}/assignees` nhận **danh sách đầy đủ** → diff với hiện tại → insert/delete `task_assignees` → với mỗi user mới: `NotificationService.notify(TASK_ASSIGNED)` + FCM.
 - Ghi audit `TASK_ASSIGNED`.
 
+**Cập nhật 09/12/2026 cho chuyển người thực hiện**
+
+Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa task trước khi kiểm receipt/version. Gỡ người hiện tại cần lý do và version, thêm người lần đầu giữ tương thích request cũ. Task thay danh sách assignee làm version tăng. Receipt V9 lưu request hash, snapshot kết quả và danh sách người cũ/mới. Audit ghi lý do hoặc số người, notification chỉ dành cho người mới. Cùng request id/body trả receipt đã commit, body khác cùng id trả 409.
+
 ### C3. Bình luận, @mention, đính kèm (B09, D07, D08)
 
 **Đặc tả**
@@ -155,6 +159,13 @@ Mỗi project có nhiều `TaskBoard`, một bảng mặc định “Công việ
 
 **Implementation**
 - `ScheduleService` CRUD trên `schedule_events`, kiểm tra chủ sở hữu (`user_id` = người gọi).
+
+**Cập nhật 09/12/2026 cho lịch bận**
+
+- `blocksAssignment` bật mặc định với lịch mới, V8 đặt false cho lịch cũ. Event có `version`, update/xóa kiểm version được cung cấp.
+- GET một sự kiện theo id vẫn kiểm chủ sở hữu. Query list dùng `start_time < to AND end_time > from`, from phải trước to.
+- `AvailabilityService` kiểm actor MEMBER+, các target thuộc cùng project qua public service project, query tối đa 50 user/93 ngày và gộp các khoảng bận giao nhau/liền nhau.
+- DTO free/busy chứa user id, khoảng giờ và checkedAt. Nội dung lịch riêng chỉ chủ lịch đọc. API giao việc tiếp tục cho lưu khi có khoảng bận.
 
 ### D2. "Hôm nay" (C02)
 
@@ -212,7 +223,7 @@ Mỗi project có nhiều `TaskBoard`, một bảng mặc định “Công việ
 - Push FCM tiếng Việt, bấm vào deep-link tới task/hội thoại (payload `refType`, `refId`).
 
 **Implementation**
-- `NotificationService.notify(userId, type, title, body, refType, refId, dedupeKey)`: insert `notifications` (bỏ qua nếu trùng `dedupeKey`) → WebSocket `/user/queue/notifications` → push qua `PushSender`.
+- `NotificationService.notify(userId, type, title, body, refType, refId, dedupeKey)`: insert `notifications` (bỏ qua nếu trùng `dedupeKey`) → commit transaction → WebSocket `/user/queue/notifications` và push qua `PushSender`. Giao dịch rollback sẽ không phát thông báo ra thiết bị.
 - `PushSender`: `FcmPushSender` (firebase-admin, multicast, token hỏng → xoá device) khi `FCM_ENABLED=true`; ngược lại `NoopPushSender` chỉ log.
 
 ---

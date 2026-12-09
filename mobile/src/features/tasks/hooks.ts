@@ -105,8 +105,8 @@ export function useChangeTaskPosition(projectId?: string) {
 export function useSetTaskAssignees(projectId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ taskId, assigneeIds }: { taskId: string; assigneeIds: string[] }) =>
-      tasksApi.setAssignees(taskId, assigneeIds),
+    mutationFn: ({ taskId, assigneeIds, version, reason, clientRequestId }: { taskId: string; assigneeIds: string[]; version?: number; reason?: string; clientRequestId?: string }) =>
+      tasksApi.setAssignees(taskId, assigneeIds, version, reason, clientRequestId),
     onSuccess: (task) => {
       queryClient.setQueryData(['task', task.id], task);
       void invalidateTaskSideEffects(queryClient, projectId ?? task.projectId);

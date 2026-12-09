@@ -25,6 +25,7 @@ import com.example.remoteapp.project.ProjectService;
 import com.example.remoteapp.project.dto.ProjectMemberResponse;
 import com.example.remoteapp.task.dto.AssigneesRequest;
 import com.example.remoteapp.task.dto.TaskRequest;
+import com.example.remoteapp.task.dto.TaskResponse;
 import com.example.remoteapp.task.dto.TaskUpdateRequest;
 import com.example.remoteapp.user.UserService;
 import java.time.Instant;
@@ -48,6 +49,7 @@ class TaskServiceTest {
 
     @Mock private TaskRepository taskRepository;
     @Mock private TaskBoardService boardService;
+    @Mock private TaskAssignmentMutationStore assignmentMutations;
     @Mock private TaskAssigneeRepository taskAssigneeRepository;
     @Mock private TaskLabelRepository taskLabelRepository;
     @Mock private LabelRepository labelRepository;
@@ -70,7 +72,7 @@ class TaskServiceTest {
                 new ProjectPermissionService(projectRepository, projectMemberRepository);
         taskService = new TaskService(taskRepository, taskAssigneeRepository, taskLabelRepository,
                 labelRepository, taskCommentRepository, permissionService, projectService,
-                userService, notificationService, fileService, auditService, boardService);
+                userService, notificationService, fileService, auditService, boardService, assignmentMutations);
         ownerId = UUID.randomUUID();
         project = new Project();
         project.setId(UUID.randomUUID());
@@ -154,10 +156,10 @@ class TaskServiceTest {
         Task task = task(taskId, TaskStatus.TODO);
         task.setVersion(3);
         givenMember(ownerId, ProjectRole.OWNER);
-        when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
 
         assertThatThrownBy(() -> taskService.update(taskId, ownerId,
-                new TaskUpdateRequest("Moi", null, null, null, null, null, null, null, null, 2L, null)))
+                new TaskUpdateRequest("Moi", null, null, null, null, null, null, null, null, 2L, null, null, null)))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_VERSION_CONFLICT));
         verify(taskRepository, never()).save(task);
@@ -169,6 +171,7 @@ class TaskServiceTest {
         UUID taskId = UUID.randomUUID();
         Task task = task(taskId, TaskStatus.TODO);
         givenMember(ownerId, ProjectRole.OWNER);
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
         when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
 
         taskService.changeStatus(taskId, ownerId, TaskStatus.DONE);
@@ -188,7 +191,7 @@ class TaskServiceTest {
         Task subtask = task(UUID.randomUUID(), TaskStatus.TODO);
         subtask.setParentTaskId(taskId);
         givenMember(ownerId, ProjectRole.OWNER);
-        when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
         when(taskRepository.findByParentTaskId(taskId)).thenReturn(List.of(subtask));
 
         taskService.delete(taskId, ownerId);
@@ -206,6 +209,7 @@ class TaskServiceTest {
         UUID newUserId = UUID.randomUUID();
         Task task = task(taskId, TaskStatus.TODO);
         givenMember(ownerId, ProjectRole.OWNER);
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
         when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
         when(taskAssigneeRepository.findByTaskId(taskId)).thenReturn(List.of());
         when(projectService.listMembers(project.getId(), ownerId)).thenReturn(List.of(
@@ -213,11 +217,49 @@ class TaskServiceTest {
                 new ProjectMemberResponse(newUserId, "Member", "m@example.com", "MEMBER",
                         Instant.now())));
 
-        taskService.setAssignees(taskId, ownerId, new AssigneesRequest(List.of(newUserId)));
+        taskService.setAssignees(taskId, ownerId, new AssigneesRequest(List.of(newUserId), 0L, null, null));
 
         verify(notificationService).notify(eq(newUserId), any(), any(), any(), eq("TASK"),
                 eq(taskId), isNull());
         verify(notificationService, never()).notify(eq(ownerId), any(), any(), any(), any(), any(),
                 any());
     }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
+    @Test
+    void setAssignees_requiresReasonAndVersionWhenRemoving() {
+        UUID taskId = UUID.randomUUID();
+        Task task = task(taskId, TaskStatus.TODO);
+        givenMember(ownerId, ProjectRole.OWNER);
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
+        TaskAssignee existing = new TaskAssignee();
+        existing.setTaskId(taskId);
+        existing.setUserId(ownerId);
+        when(taskAssigneeRepository.findByTaskId(taskId)).thenReturn(List.of(existing));
+        assertThatThrownBy(() -> taskService.setAssignees(taskId, ownerId,
+                new AssigneesRequest(List.of(), 0L, null, null)))
+                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TASK_ASSIGNMENT_REASON_REQUIRED));
+        assertThatThrownBy(() -> taskService.setAssignees(taskId, ownerId,
+                new AssigneesRequest(List.of(), null, "Chuyển phụ trách", null)))
+                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TASK_VERSION_CONFLICT));
+        verify(taskRepository, never()).saveAndFlush(any());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
+    @Test
+    void update_replaysCommittedReceiptBeforeCheckingOldVersion() {
+        UUID taskId = UUID.randomUUID();
+        UUID requestId = UUID.randomUUID();
+        Task task = task(taskId, TaskStatus.TODO);
+        task.setVersion(3);
+        givenMember(ownerId, ProjectRole.OWNER);
+        when(taskRepository.findForUpdate(taskId)).thenReturn(Optional.of(task));
+        TaskUpdateRequest request = new TaskUpdateRequest(null, null, null, null, null, null,
+                null, null, null, 0L, null, null, requestId);
+        TaskResponse saved = org.mockito.Mockito.mock(TaskResponse.class);
+        when(assignmentMutations.fingerprint("PATCH_TASK", request)).thenReturn("hash");
+        when(assignmentMutations.find(taskId, ownerId, requestId, "hash")).thenReturn(Optional.of(saved));
+        assertThat(taskService.update(taskId, ownerId, request)).isSameAs(saved);
+        verify(taskRepository, never()).saveAndFlush(any());
+    }
+
 }

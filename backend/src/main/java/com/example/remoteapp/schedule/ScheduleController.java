@@ -2,6 +2,8 @@ package com.example.remoteapp.schedule;
 
 import com.example.remoteapp.common.SecurityUtils;
 import com.example.remoteapp.schedule.dto.ScheduleEventRequest;
+import com.example.remoteapp.schedule.dto.AvailabilityRequest;
+import com.example.remoteapp.schedule.dto.AvailabilityResponse;
 import com.example.remoteapp.schedule.dto.ScheduleEventResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScheduleController {
 
     private final ScheduleService scheduleService;
+    private final AvailabilityService availabilityService;
 
     /**
      * Khởi tạo controller (constructor injection tường minh).
@@ -37,8 +40,9 @@ public class ScheduleController {
      * @param scheduleService service lịch cá nhân
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
-    public ScheduleController(ScheduleService scheduleService) {
+    public ScheduleController(ScheduleService scheduleService, AvailabilityService availabilityService) {
         this.scheduleService = scheduleService;
+        this.availabilityService = availabilityService;
     }
 
     /**
@@ -56,6 +60,18 @@ public class ScheduleController {
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return ResponseEntity.ok(scheduleService.list(SecurityUtils.currentUserId(), from, to));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
+    @GetMapping("/schedule/events/{id}")
+    public ScheduleEventResponse get(@PathVariable UUID id) {
+        return scheduleService.get(id, SecurityUtils.currentUserId());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
+    @PostMapping("/projects/{id}/availability")
+    public AvailabilityResponse availability(@PathVariable UUID id, @Valid @RequestBody AvailabilityRequest request) {
+        return availabilityService.check(id, SecurityUtils.currentUserId(), request);
     }
 
     /**
@@ -96,8 +112,8 @@ public class ScheduleController {
      * @reference docs/plan-backend/02-danh-sach-api.md §6
      */
     @DeleteMapping("/schedule/events/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        scheduleService.delete(id, SecurityUtils.currentUserId());
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @RequestParam(required = false) Long version) {
+        scheduleService.delete(id, SecurityUtils.currentUserId(), version);
         return ResponseEntity.noContent().build();
     }
 }

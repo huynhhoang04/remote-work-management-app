@@ -222,4 +222,6 @@ Các kết quả này xác nhận baseline source hiện tại. Bộ plan là th
 - Đã sửa lỗi CI của commit cũ bằng khôi phục `save` phù hợp lifecycle timestamp hiện có. Backend CI và deploy hook của bản deadline đã thành công.
 - P05–P08 đã có backend và UI bản đầu cho nhiều kênh/bảng, quản lý tên/xóa theo vai trò và boardId theo task. Đã bổ sung kiểm quyền SUBSCRIBE/SEND và kiểm quyền outbound theo membership hiện tại.
 - Đợt kênh/bảng đã qua 103 test backend, gồm PostgreSQL, nâng dữ liệu V6 sang V7 và các kiểm tra quyền. Mobile hiện qua TypeScript và 61 test. Kiểm thử thao tác trên server/tablet tiếp tục sau khi bản kênh/bảng deploy.
-- P09 chuyển người có lý do, P10–P11 lịch bận, các phần chat nâng cao, bot, profile/push/email và QA cuối tiếp tục theo các giai đoạn phía trên.
+- P05–P08 đã deploy thành công. Smoke test trên server bằng hai tài khoản QA riêng kiểm được tách bảng, chuyển bảng, chặn xóa bảng chưa rỗng và chặn đọc kênh đã xóa. Tablet hiển thị danh sách kênh/bảng mới.
+- P09–P11 có API lịch theo khoảng giao nhau, cờ báo bận, version lịch, DTO free/busy chỉ có khoảng giờ; picker cảnh báo nhưng vẫn cho giao việc. Chuyển assignee bắt buộc lý do khi gỡ người hiện tại, dùng khóa task và receipt để retry không lặp thông báo. Đã qua 110 test backend (không skip), TypeScript và 64 test mobile. QA end-to-end trên server sẽ chạy sau deploy.
+- Các phần chat nâng cao, bot, profile/push/email và QA cuối tiếp tục theo các giai đoạn phía trên.

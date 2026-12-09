@@ -28,6 +28,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -62,6 +63,7 @@ public class TaskService {
     private final FileService fileService;
     private final AuditService auditService;
     private final TaskBoardService boardService;
+    private final TaskAssignmentMutationStore assignmentMutations;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -85,7 +87,7 @@ public class TaskService {
                        TaskCommentRepository taskCommentRepository,
                        ProjectPermissionService permissionService, ProjectService projectService,
                        UserService userService, NotificationService notificationService,
-                       FileService fileService, AuditService auditService, TaskBoardService boardService) {
+                       FileService fileService, AuditService auditService, TaskBoardService boardService, TaskAssignmentMutationStore assignmentMutations) {
         this.taskRepository = taskRepository;
         this.taskAssigneeRepository = taskAssigneeRepository;
         this.taskLabelRepository = taskLabelRepository;
@@ -98,6 +100,7 @@ public class TaskService {
         this.fileService = fileService;
         this.auditService = auditService;
         this.boardService = boardService;
+        this.assignmentMutations = assignmentMutations;
     }
 
     /**
@@ -182,7 +185,8 @@ public class TaskService {
      */
     @Transactional
     public Task requireWritable(UUID taskId, UUID actorId) {
-        Task task = findTask(taskId);
+        Task task = taskRepository.findForUpdate(taskId)
+                .orElseThrow(() -> new AppException(ErrorCode.TASK_NOT_FOUND, "Không tìm thấy công việc"));
         permissionService.requireRole(task.getProjectId(), actorId, ProjectRole.MEMBER);
         return task;
     }
@@ -253,8 +257,31 @@ public class TaskService {
      */
     @Transactional
     public TaskResponse update(UUID taskId, UUID actorId, TaskUpdateRequest request) {
+        return updateTask(taskId, actorId, request, "PATCH_TASK");
+    }
+
+    private TaskResponse updateTask(UUID taskId, UUID actorId, TaskUpdateRequest request, String operation) {
         Task task = requireWritable(taskId, actorId);
+        String fingerprint = null;
+        if (request.clientRequestId() != null) {
+            fingerprint = assignmentMutations.fingerprint(operation, request);
+            Optional<TaskResponse> previousResponse = assignmentMutations.find(taskId, actorId, request.clientRequestId(), fingerprint);
+            if (previousResponse.isPresent()) return previousResponse.get();
+        }
         checkVersion(task, request.version());
+        List<UUID> current = currentAssigneeIds(taskId);
+        List<UUID> target = request.assigneeIds() == null ? current
+                : resolveAssignees(task.getProjectId(), actorId, request.assigneeIds());
+        String reason = request.assignmentReason() == null ? "" : request.assignmentReason().trim();
+        boolean removed = current.stream().anyMatch(id -> !target.contains(id));
+        boolean assignmentChanged = removed || target.stream().anyMatch(id -> !current.contains(id));
+        if (reason.length() > 1000 || (removed && reason.isEmpty())) {
+            throw new AppException(ErrorCode.TASK_ASSIGNMENT_REASON_REQUIRED, "Nhập lý do chuyển người thực hiện, tối đa 1000 ký tự");
+        }
+        if (removed && request.version() == null) {
+            throw new AppException(ErrorCode.TASK_VERSION_CONFLICT, "Tải lại công việc trước khi chuyển người thực hiện");
+        }
+        if (assignmentChanged) task.setUpdatedAt(Instant.now());
         if (request.boardId() != null && !request.boardId().equals(task.getBoardId())) {
             if (task.getParentTaskId() != null) {
                 throw new AppException(ErrorCode.TASK_PARENT_INVALID, "Chuyển bảng từ công việc cha");
@@ -292,27 +319,21 @@ public class TaskService {
             task.setPosition(request.position());
         }
         validateWindow(task.getStartDate(), task.getDeadline());
-        taskRepository.save(task);
-
-        List<UUID> added = List.of();
-        if (request.assigneeIds() != null) {
-            List<UUID> current = currentAssigneeIds(taskId);
-            List<UUID> target = resolveAssignees(task.getProjectId(), actorId, request.assigneeIds());
-            added = target.stream().filter(id -> !current.contains(id)).toList();
-            replaceAssignees(taskId, target);
+        taskRepository.saveAndFlush(task);
+        List<UUID> added = target.stream().filter(id -> !current.contains(id)).toList();
+        if (assignmentChanged) replaceAssignees(taskId, target);
+        if (request.labelIds() != null) replaceLabels(taskId, task.getProjectId(), request.labelIds());
+        auditService.record(actorId, task.getProjectId(), AuditAction.TASK_UPDATED, ENTITY_TYPE, taskId, null);
+        if (assignmentChanged) {
+            String metadata = reason.isEmpty() ? "assignees=" + target.size() : "reason=" + reason;
+            auditService.record(actorId, task.getProjectId(), AuditAction.TASK_ASSIGNED, ENTITY_TYPE, taskId, metadata);
         }
-        if (request.labelIds() != null) {
-            replaceLabels(taskId, task.getProjectId(), request.labelIds());
+        if (!added.isEmpty()) notifyAssignment(task, added, actorId);
+        TaskResponse response = get(taskId, actorId);
+        if (request.clientRequestId() != null) {
+            assignmentMutations.save(taskId, actorId, request.clientRequestId(), fingerprint, current, target, reason, response);
         }
-
-        auditService.record(actorId, task.getProjectId(), AuditAction.TASK_UPDATED, ENTITY_TYPE,
-                taskId, null);
-        if (!added.isEmpty()) {
-            auditService.record(actorId, task.getProjectId(), AuditAction.TASK_ASSIGNED, ENTITY_TYPE,
-                    taskId, "assignees=" + added.size());
-            notifyAssignment(task, added, actorId);
-        }
-        return get(taskId, actorId);
+        return response;
     }
 
     /**
@@ -369,17 +390,9 @@ public class TaskService {
      */
     @Transactional
     public TaskResponse setAssignees(UUID taskId, UUID actorId, AssigneesRequest request) {
-        Task task = requireWritable(taskId, actorId);
-        List<UUID> current = currentAssigneeIds(taskId);
-        List<UUID> target = resolveAssignees(task.getProjectId(), actorId, request.assigneeIds());
-        List<UUID> added = target.stream().filter(id -> !current.contains(id)).toList();
-        replaceAssignees(taskId, target);
-        if (!added.isEmpty()) {
-            auditService.record(actorId, task.getProjectId(), AuditAction.TASK_ASSIGNED, ENTITY_TYPE,
-                    taskId, "assignees=" + added.size());
-            notifyAssignment(task, added, actorId);
-        }
-        return get(taskId, actorId);
+        return updateTask(taskId, actorId, new TaskUpdateRequest(null, null, null, null, null, null,
+                null, request.assigneeIds(), null, request.version(), null, request.reason(), request.clientRequestId()),
+                "PATCH_ASSIGNEES");
     }
 
     /**

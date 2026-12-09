@@ -43,6 +43,13 @@ class ProjectChannelMigrationTest {
                     insert into messages(id,conversation_id,sender_id,content)
                     values ('00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000005',
                         '00000000-0000-0000-0000-000000000001','History');
+                    insert into schedule_events(id,user_id,title,start_time,end_time)
+                    values ('00000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-000000000001',
+                        'Private legacy event',now(),now()+interval '1 hour');
+                    insert into files(id,owner_id,project_id,message_id,name,mime_type,size,storage_key)
+                    values ('00000000-0000-0000-0000-000000000009','00000000-0000-0000-0000-000000000001',
+                        '00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000006',
+                        'fixture.txt','text/plain',1,'fixture.txt');
                     insert into conversation_members(id,conversation_id,user_id,last_read_message_id)
                     values ('00000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-000000000005',
                         '00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000006');
@@ -61,7 +68,11 @@ class ProjectChannelMigrationTest {
                 assertThat(result.getString("name")).isEqualTo("chung");
                 assertThat(result.getBoolean("is_default")).isTrue();
             }
-            try (ResultSet result = statement.executeQuery("select m.content from messages m join conversation_members cm on cm.last_read_message_id=m.id")) {
+            try (ResultSet result = statement.executeQuery("select blocks_assignment from schedule_events")) {
+                result.next();
+                assertThat(result.getBoolean("blocks_assignment")).isFalse();
+            }
+            try (ResultSet result = statement.executeQuery("select m.content from messages m join conversation_members cm on cm.last_read_message_id=m.id join files f on f.message_id=m.id")) {
                 result.next();
                 assertThat(result.getString("content")).isEqualTo("History");
             }

@@ -71,6 +71,9 @@ JWT chứa `userId`, `email`. Vai trò theo dự án lấy từ bảng `project_
 
 ## 5. Task, nhãn, checklist, bình luận, đính kèm
 
+Khi gỡ ít nhất một assignee hiện tại, `reason` và `version` bắt buộc. `PATCH /tasks/{id}` dùng tên trường `assignmentReason` với cùng luật. Lý do 1–1000 ký tự sau trim. `clientRequestId` nhận UUID từ client mới, retry cùng id/body trả snapshot đã lưu trước khi kiểm version cũ. Cùng id/body khác trả `IDEMPOTENCY_KEY_REUSED`. Mỗi thao tác khóa task cha, cập nhật version, lưu receipt/audit/notification trong cùng transaction.
+
+
 | Method & Path | Quyền | Request (chính) | Response (chính) |
 |---|---|---|---|
 | `GET /projects/{id}/tasks` | Member+ | — | toàn bộ task của dự án (client sort/filter) |
@@ -80,7 +83,7 @@ JWT chứa `userId`, `email`. Vai trò theo dự án lấy từ bảng `project_
 | `DELETE /tasks/{id}` | Member+ | — | `204` (soft delete) |
 | `PATCH /tasks/{id}/status` | Member+ | `{status}` | task DTO |
 | `PATCH /tasks/{id}/position` | Member+ | `{status, position}` | `204` (Kanban kéo thả) |
-| `PATCH /tasks/{id}/assignees` | Member+ | `{assigneeIds: []}` | task DTO (gán mới → push) |
+| `PATCH /tasks/{id}/assignees` | Member+ | `{assigneeIds: [],version?,reason?,clientRequestId?}` | task DTO (gán mới → push) |
 | `GET /projects/{id}/labels` · `POST /projects/{id}/labels` · `DELETE /labels/{id}` | Member+ | `{name, color}` | label DTO |
 | `POST /tasks/{id}/subtasks` | Member+ | `{title}` | task DTO (subtask) |
 | `PATCH/DELETE /tasks/{id}/subtasks/{sid}` | Member+ | `{title?, done?}` | `204` |
@@ -106,6 +109,16 @@ Board DTO gồm `{id,projectId,name,defaultBoard,position,version}`. Conversatio
 
 
 ## 6. Lịch cá nhân
+
+Cập nhật 09/12/2026 với `blocksAssignment` và `version` trong event DTO. Tạo mới mặc định báo bận, dữ liệu trước V8 mặc định false. Sửa/xóa nhận version tùy chọn để giữ tương thích client cũ, client mới luôn gửi version khi đã có. GET list dùng overlap `[from,to)`, bao gồm sự kiện qua đêm.
+
+| Method và path bổ sung | Input | Response/quyền |
+|---|---|---|
+| `GET /schedule/events/{id}` | — | Event DTO của chủ sở hữu |
+| `POST /projects/{id}/availability` | `{userIds,from,to}` | MEMBER+, tối đa 50 user và 93 ngày. `{checkedAt,members:[{userId,busyIntervals:[{startTime,endTime}]}]}` |
+
+Free/busy chỉ trả khoảng giờ cho các target còn trong cùng project. Title, description và event id chỉ chủ lịch được xem. Kết quả bận vẫn cho phép giao việc qua API task.
+
 
 | Method & Path | Auth | Request (chính) | Response (chính) |
 |---|---|---|---|

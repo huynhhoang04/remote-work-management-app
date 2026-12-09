@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,6 +27,11 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1
      */
     Optional<Task> findByIdAndDeletedAtIsNull(UUID id);
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Task t where t.id = :id and t.deletedAt is null")
+    Optional<Task> findForUpdate(@Param("id") UUID id);
 
     /**
      * Toàn bộ task (gốc + subtask) của dự án, sắp theo vị trí Kanban.

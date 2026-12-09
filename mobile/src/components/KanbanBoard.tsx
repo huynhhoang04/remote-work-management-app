@@ -15,6 +15,7 @@ interface BoardProps {
   onOpenTask: (task: TaskDto) => void;
   onMoveTask: (task: TaskDto, status: TaskStatus, position: number) => void;
   readOnly?: boolean;
+  onTransfer?: (task: TaskDto) => void;
 }
 
 interface ColumnBounds {
@@ -27,7 +28,7 @@ interface ColumnBounds {
  * Kéo sau khi giữ 250ms; thả vào cột khác sẽ gọi API position (cuối cột).
  * @reference docs/plan-app/02-phase-2.md §5.4
  */
-export function KanbanBoard({ tasks, onOpenTask, onMoveTask, readOnly = false }: BoardProps) {
+export function KanbanBoard({ tasks, onOpenTask, onMoveTask, onTransfer, readOnly = false }: BoardProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const columnWidth = Math.min(300, Math.max(240, width * 0.8));
@@ -114,6 +115,7 @@ export function KanbanBoard({ tasks, onOpenTask, onMoveTask, readOnly = false }:
                     onOpen={() => onOpenTask(task)}
                     onDragStart={measureColumns}
                     onDrop={handleDrop}
+                    onTransfer={readOnly ? undefined : onTransfer}
                   />
                 ))
               )}
@@ -130,19 +132,16 @@ interface DraggableProps {
   readOnly: boolean;
   onOpen: () => void;
   onDragStart: () => void;
+  onTransfer?: (task: TaskDto) => void;
   onDrop: (task: TaskDto, absoluteX: number) => void;
 }
 
-function DraggableTask({ task, readOnly, onOpen, onDragStart, onDrop }: DraggableProps) {
+function DraggableTask({ task, readOnly, onOpen, onDragStart, onDrop, onTransfer }: DraggableProps) {
   const theme = useTheme();
   const translationX = useSharedValue(0);
   const translationY = useSharedValue(0);
   const scale = useSharedValue(1);
   const dragging = useSharedValue(0);
-
-  const tap = Gesture.Tap().maxDuration(250).onEnd(() => {
-    runOnJS(onOpen)();
-  });
 
   const pan = Gesture.Pan()
     .enabled(!readOnly)
@@ -170,8 +169,6 @@ function DraggableTask({ task, readOnly, onOpen, onDragStart, onDrop }: Draggabl
       dragging.value = withSpring(0);
     });
 
-  const gesture = Gesture.Exclusive(pan, tap);
-
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translationX.value },
@@ -184,9 +181,9 @@ function DraggableTask({ task, readOnly, onOpen, onDragStart, onDrop }: Draggabl
   }));
 
   return (
-    <GestureDetector gesture={gesture}>
+    <GestureDetector gesture={pan}>
       <Animated.View style={[styles.draggable, animatedStyle]}>
-        <TaskCard task={task} compact />
+        <TaskCard task={task} compact onPress={onOpen} onTransfer={onTransfer} />
       </Animated.View>
     </GestureDetector>
   );

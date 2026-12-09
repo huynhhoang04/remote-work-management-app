@@ -594,3 +594,10 @@ Hoặc xem migration gốc: `backend/src/main/resources/db/migration/V1`–`V6` 
 `conversations` bổ sung name varchar(80), is_default boolean, version bigint và deleted_at. GROUP cũ đặt name “chung” và is_default=true. Unique một GROUP/project được thay bằng unique default active và unique tên GROUP active theo project. Constraint GROUP yêu cầu project và name. DIRECT giữ direct_key và id cũ.
 
 Integration test `ProjectChannelMigrationTest` nâng DB từ V6 với task cha/con, hội thoại/tin nhắn và read cursor trước khi kiểm tra dữ liệu sau migration.
+
+
+## Bổ sung V8–V9 ngày 09/12/2026
+
+V8 thêm `schedule_events.blocks_assignment boolean NOT NULL default false`, `version bigint NOT NULL default 0`, CHECK start_time < end_time và partial index `(user_id,start_time,end_time)` với blocks_assignment=true. Lịch mới được service mặc định bật báo bận, các hàng cũ giữ false.
+
+V9 tạo `task_assignment_mutations` gồm UUID id/task_id/actor_id/client_request_id, request_hash varchar(64), previous_assignee_ids JSONB, target_assignee_ids JSONB, reason varchar(1000), response_snapshot JSONB và timestamps. Unique `(task_id,actor_id,client_request_id)`. Các FK trỏ tasks/users. Store JDBC thuộc module task, ghi cùng transaction với task và audit. Snapshot giữ kết quả cho retry, dữ liệu cũ/mới hỗ trợ truy nguyên thao tác giao việc.
