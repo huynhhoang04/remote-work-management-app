@@ -5,6 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { FAB, Icon, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeError } from '@/api/errors';
+import { MonthCalendar } from '@/components/MonthCalendar';
 import { StateView } from '@/components/StateView';
 import { useScheduleEvents } from '@/features/schedule/hooks';
 import { radius, spacing } from '@/theme/tokens';
@@ -40,14 +41,18 @@ export default function ScheduleScreen() {
   const eventsByDay = useMemo(() => {
     const map = new Map<string, ScheduleEventDto[]>();
     events.data?.forEach((event) => {
-      const key = dayjs(event.startTime).format('YYYY-MM-DD');
-      const list = map.get(key) ?? [];
-      list.push(event);
-      map.set(key, list);
+      days.forEach((day) => {
+        if (day.startOf('day').isBefore(dayjs(event.endTime)) && day.add(1, 'day').startOf('day').isAfter(dayjs(event.startTime))) {
+          const key = day.format('YYYY-MM-DD');
+          const list = map.get(key) ?? [];
+          list.push(event);
+          map.set(key, list);
+        }
+      });
     });
     map.forEach((list) => list.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()));
     return map;
-  }, [events.data]);
+  }, [events.data, days]);
 
   const dayEvents = eventsByDay.get(selected.format('YYYY-MM-DD')) ?? [];
 
@@ -82,70 +87,10 @@ export default function ScheduleScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
         >
-          <View style={styles.monthHeader}>
-            <IconButton icon="chevron-left" onPress={() => setMonth((current) => current.subtract(1, 'month'))} />
-            <Text variant="titleMedium" style={styles.monthTitle}>
-              {STR.schedule.monthTitle} {month.format('MM/YYYY')}
-            </Text>
-            <IconButton icon="chevron-right" onPress={() => setMonth((current) => current.add(1, 'month'))} />
-            <IconButton icon="calendar-today" onPress={goToday} />
-          </View>
-
-          <View style={styles.weekdays}>
-            {STR.schedule.weekdays.map((weekday) => (
-              <Text key={weekday} variant="labelSmall" style={[styles.weekday, { color: theme.colors.onSurfaceVariant }]}>
-                {weekday}
-              </Text>
-            ))}
-          </View>
-
-          {events.isPending ? (
-            <ActivityIndicator style={styles.loading} />
-          ) : (
-            <View style={styles.grid}>
-              {days.map((day) => {
-                const key = day.format('YYYY-MM-DD');
-                const dayList = eventsByDay.get(key) ?? [];
-                const isSelected = day.isSame(selected, 'day');
-                const isToday = day.isSame(dayjs(), 'day');
-                const outside = !day.isSame(month, 'month');
-
-                return (
-                  <TouchableRipple
-                    key={key}
-                    onPress={() => setSelected(day)}
-                    style={[
-                      styles.dayCell,
-                      isSelected ? { backgroundColor: theme.colors.primaryContainer } : null,
-                      isToday && !isSelected ? { borderColor: theme.colors.primary } : null,
-                    ]}
-                  >
-                    <View style={styles.dayContent}>
-                      <Text
-                        variant="labelMedium"
-                        style={{
-                          color: isSelected
-                            ? theme.colors.onPrimaryContainer
-                            : outside
-                              ? theme.colors.onSurfaceVariant
-                              : theme.colors.onSurface,
-                          fontWeight: isToday || isSelected ? '700' : '400',
-                          opacity: outside ? 0.45 : 1,
-                        }}
-                      >
-                        {day.date()}
-                      </Text>
-                      <View style={styles.dots}>
-                        {dayList.slice(0, 3).map((event) => (
-                          <View key={event.id} style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
-                        ))}
-                      </View>
-                    </View>
-                  </TouchableRipple>
-                );
-              })}
-            </View>
-          )}
+          <MonthCalendar month={month} selected={selected}
+            markers={Object.fromEntries([...eventsByDay].map(([key, list]) => [key, list.map(() => theme.colors.primary)]))}
+            onSelect={setSelected} onMonthChange={setMonth} />
+          {events.isPending ? <StateView status="loading" /> : null}
 
           <View style={styles.agendaHeader}>
             <Icon source="calendar-check-outline" size={18} color={theme.colors.primary} />

@@ -1,42 +1,28 @@
 /**
  * Design tokens dùng chung toàn app — không hardcode màu/spacing ở màn hình.
- * Palette lấy theo logo (navy #101F34 + xanh #2C63E8 + cam #FD843D).
+ * Palette tối theo nền Discord, theme sáng dùng nền trắng và cùng màu nhấn.
  * @reference docs/plan-app/01-phase-1.md §4.1
  */
 export type AppColorScheme = 'light' | 'dark';
 
 export const colors = {
   light: {
-    primary: '#2C63E8',
-    onPrimary: '#FFFFFF',
-    primaryContainer: '#E7EEFF',
-    onPrimaryContainer: '#132C6B',
-    accent: '#FD843D',
-    surface: '#FFFFFF',
-    surfaceVariant: '#F4F6FB',
-    onSurface: '#111827',
-    onSurfaceVariant: '#5C6675',
-    outline: '#D4DAE5',
-    error: '#D32F2F',
-    onError: '#FFFFFF',
-    success: '#2E7D32',
-    navy: '#101F34',
+    primary: '#5865F2', onPrimary: '#FFFFFF', primaryContainer: '#E8EAFD',
+    onPrimaryContainer: '#303A9F', accent: '#4752C4', surface: '#FFFFFF',
+    surfaceVariant: '#F2F3F5', onSurface: '#1E1F22', onSurfaceVariant: '#4E5058',
+    outline: '#80848E', error: '#B42332', onError: '#FFFFFF', success: '#167348',
+    navy: '#E3E5E8', rail: '#E3E5E8', navigationSurface: '#F2F3F5',
+    surfaceRaised: '#F2F3F5', surfaceSelected: '#E8EAFD', divider: '#E3E5E8',
+    link: '#4752C4', warning: '#845900',
   },
   dark: {
-    primary: '#A9C0FF',
-    onPrimary: '#0B1B44',
-    primaryContainer: '#24408F',
-    onPrimaryContainer: '#DCE6FF',
-    accent: '#FD843D',
-    surface: '#101722',
-    surfaceVariant: '#1A2230',
-    onSurface: '#E6EAF1',
-    onSurfaceVariant: '#A8B3C2',
-    outline: '#3A4657',
-    error: '#FF8A80',
-    onError: '#4A0E0E',
-    success: '#7BC47F',
-    navy: '#0B1422',
+    primary: '#5865F2', onPrimary: '#FFFFFF', primaryContainer: '#353B68',
+    onPrimaryContainer: '#DEE1FF', accent: '#9BA5FF', surface: '#313338',
+    surfaceVariant: '#383A40', onSurface: '#F2F3F5', onSurfaceVariant: '#B5BAC1',
+    outline: '#6D6F78', error: '#FF8A8A', onError: '#481318', success: '#69D6A0',
+    navy: '#1E1F22', rail: '#1E1F22', navigationSurface: '#2B2D31',
+    surfaceRaised: '#383A40', surfaceSelected: '#404249', divider: '#3F4147',
+    link: '#9BA5FF', warning: '#F3C969',
   },
 } as const;
 
@@ -50,9 +36,9 @@ export const roleColors: Record<string, string> = {
 
 /** Màu trạng thái công việc (Kanban + chip). */
 export const statusColors: Record<string, string> = {
-  TODO: '#64748B',
-  DOING: '#2C63E8',
-  REVIEW: '#F59E0B',
+  TODO: '#818CF8',
+  DOING: '#F3B455',
+  REVIEW: '#B197FC',
   DONE: '#16A34A',
 };
 
@@ -78,3 +64,9 @@ export const typography = {
   caption: { fontSize: 12, fontWeight: '400' as const, letterSpacing: 0.3 },
   label: { fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.4 },
 };
+
+/** Kích thước điều hướng, lịch và vùng chạm dùng chung. */
+export const layout = {
+  touchTarget: 48, railWidth: 72, footerHeight: 64, drawerMaxWidth: 480,
+  drawerEdge: 24, avatarSize: 44, calendarRadius: 24, contentMaxWidth: 720,
+} as const;

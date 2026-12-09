@@ -20,7 +20,7 @@ test('giữ nguyên tên và tiêu đề có dấu bằng', () => {
 });
 
 test('dịch trạng thái, vai trò và số người được giao', () => {
-  expect(formatAuditMetadata('status=REVIEW')).toBe('Trạng thái · Chờ duyệt');
+  expect(formatAuditMetadata('status=REVIEW')).toBe('Trạng thái · Chờ nghiệm thu');
   expect(formatAuditMetadata('role=VIEWER')).toBe('Vai trò · Chỉ xem');
   expect(formatAuditMetadata('assignees=2')).toBe('Số người được giao · 2');
   expect(STR.audit.ROLE_CHANGED).toBe('Đổi vai trò thành viên');

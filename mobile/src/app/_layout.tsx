@@ -4,7 +4,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -15,13 +14,18 @@ import { configureForegroundNotifications } from '@/features/push/push';
 import { queryClient } from '@/store/queryClient';
 import { SessionProvider } from '@/store/session';
 import { getPaperTheme } from '@/theme/paperTheme';
+import { AppearanceProvider, useAppearance } from '@/store/appearance';
 
 /**
  * Root layout: providers + Stack toàn app.
  * @reference docs/plan-app/01-phase-1.md §5.10
  */
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  return <AppearanceProvider><ThemedApplication /></AppearanceProvider>;
+}
+
+function ThemedApplication() {
+  const { scheme } = useAppearance();
   const theme = getPaperTheme(scheme);
 
   useEffect(() => {

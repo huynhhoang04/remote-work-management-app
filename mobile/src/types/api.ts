@@ -173,6 +173,10 @@ export interface TaskBriefDto {
   deadline?: string | null;
 }
 
+export interface DeadlineDto extends TaskBriefDto {
+  projectName: string;
+}
+
 export interface EventBriefDto {
   id: string;
   title: string;

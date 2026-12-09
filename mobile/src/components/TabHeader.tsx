@@ -1,6 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Appbar, Badge, Text, useTheme } from 'react-native-paper';
+import { useAppNavigation } from '@/store/navigation';
+import { STR } from '@/utils/constants';
+import { spacing } from '@/theme/tokens';
 
 export interface HeaderAction {
   icon: string;
@@ -18,6 +21,7 @@ interface Props {
 /** Header chuẩn cho các tab (thay header mặc định của navigator). */
 export function TabHeader({ title, subtitle, actions }: Props) {
   const theme = useTheme();
+  const navigation = useAppNavigation();
 
   return (
     <Appbar.Header
@@ -25,8 +29,9 @@ export function TabHeader({ title, subtitle, actions }: Props) {
       statusBarHeight={undefined}
       elevated={false}
     >
+      {navigation ? <Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation.openDrawer} /> : null}
       {subtitle ? (
-        <View style={{ flex: 1, paddingHorizontal: 12 }}>
+        <View style={{ flex: 1, paddingHorizontal: spacing.md }}>
           <Text variant="titleLarge" style={styles.title} numberOfLines={1}>
             {title}
           </Text>

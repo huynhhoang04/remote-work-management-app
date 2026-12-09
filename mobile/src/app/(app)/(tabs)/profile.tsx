@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar, Card, Icon, List, Text, useTheme } from 'react-native-paper';
+import { Avatar, Card, Icon, List, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { normalizeError } from '@/api/errors';
 import { authImageSource } from '@/api/files';
@@ -18,6 +18,7 @@ import { changePasswordSchema, type ChangePasswordForm } from '@/schemas/auth';
 import { radius, spacing } from '@/theme/tokens';
 import { colorFromString, initials } from '@/utils/format';
 import { STR } from '@/utils/constants';
+import { useAppearance } from '@/store/appearance';
 import { zodResolver } from '@/utils/zodResolver';
 
 interface ProfileForm {
@@ -30,6 +31,7 @@ interface ProfileForm {
  */
 export default function ProfileScreen() {
   const theme = useTheme();
+  const { scheme, setScheme } = useAppearance();
   const { show } = useSnackbar();
 
   const me = useMe();
@@ -110,7 +112,7 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const header = <TabHeader title={STR.profile.title} />;
+  const header = <TabHeader title={STR.navigation.personal} />;
 
   if (me.isPending) {
     return (
@@ -157,6 +159,15 @@ export default function ProfileScreen() {
             </Card.Content>
           </Card>
 
+          <Card mode="contained" style={styles.card}>
+            <Card.Content style={{ gap: spacing.md }}>
+              <Text variant="titleMedium">{STR.navigation.appearance}</Text>
+              <SegmentedButtons value={scheme} onValueChange={(value) => { void setScheme(value as 'dark' | 'light').catch(() => show(STR.unknownError)); }} buttons={[
+                { value: 'dark', label: STR.navigation.dark, icon: 'weather-night' },
+                { value: 'light', label: STR.navigation.light, icon: 'white-balance-sunny' },
+              ]} />
+            </Card.Content>
+          </Card>
           <Card mode="elevated" style={styles.card}>
             <Card.Content style={styles.noPadding}>
               <List.Item

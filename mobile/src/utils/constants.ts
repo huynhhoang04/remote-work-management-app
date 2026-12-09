@@ -4,6 +4,16 @@
  */
 export const STR = {
   appName: 'RemoteApp',
+  navigation: {
+    home: 'Trang chủ', deadlines: 'Lịch deadline', personal: 'Cá nhân',
+    openMenu: 'Mở danh sách dự án', closeMenu: 'Đóng danh sách dự án',
+    recentChats: 'Trò chuyện gần đây', allChats: 'Tin nhắn cá nhân',
+    addProject: 'Tạo hoặc tham gia dự án', channels: 'Kênh chat', boards: 'Bảng công việc',
+    settings: 'Cài đặt ứng dụng', appearance: 'Giao diện', dark: 'Tối', light: 'Sáng',
+    month: 'Tháng', year: 'năm',
+    previousMonth: 'Tháng trước', nextMonth: 'Tháng sau', selectedDay: 'Đang chọn',
+    moreEvents: 'nội dung khác', noDeadlines: 'Bạn chưa có công việc đến hạn gần đây',
+  },
   loading: 'Đang tải…',
   retry: 'Thử lại',
   cancel: 'Huỷ',
@@ -181,8 +191,8 @@ export const STR = {
     statuses: {
       TODO: 'Cần làm',
       DOING: 'Đang làm',
-      REVIEW: 'Chờ duyệt',
-      DONE: 'Hoàn thành',
+      REVIEW: 'Chờ nghiệm thu',
+      DONE: 'Đã nghiệm thu',
     } as Record<string, string>,
     priorities: {
       LOW: 'Thấp',
@@ -203,7 +213,7 @@ export const STR = {
   },
 
   schedule: {
-    title: 'Lịch của tôi',
+    title: 'Lịch cá nhân',
     monthTitle: 'Lịch tháng',
     agenda: 'Sự kiện trong ngày',
     empty: 'Không có sự kiện',

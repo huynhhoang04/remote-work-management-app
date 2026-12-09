@@ -53,15 +53,15 @@ export default function TodayScreen() {
   const data = today.data;
   const totalTasks =
     (data?.overdueTasks.length ?? 0) + (data?.dueTodayTasks.length ?? 0) + (data?.upcomingTasks.length ?? 0);
-  const isEmpty = totalTasks === 0 && (data?.todayEvents.length ?? 0) === 0;
+  const isEmpty = totalTasks === 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <TabHeader
-        title={STR.today.title}
+        title={STR.navigation.home}
         subtitle={`${STR.today.greeting} ${user?.fullName ?? ''} · ${formatDayLabel(new Date())}`}
         actions={[
-          { icon: 'calendar-month-outline', onPress: () => router.push('/schedule') },
+          { icon: 'calendar-month-outline', onPress: () => router.push('/deadlines') },
           { icon: 'chart-box-outline', onPress: () => router.push('/stats') },
         ]}
       />
@@ -84,35 +84,8 @@ export default function TodayScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />
           }
         >
-          <View style={styles.statsGrid}>
-            <StatTile
-              icon="alert-circle-outline"
-              color={theme.colors.error}
-              value={data?.overdueTasks.length ?? 0}
-              label={STR.today.overdue}
-            />
-            <StatTile
-              icon="calendar-today"
-              color={theme.colors.primary}
-              value={data?.dueTodayTasks.length ?? 0}
-              label={STR.today.dueToday}
-            />
-            <StatTile
-              icon="calendar-arrow-right"
-              color="#F59E0B"
-              value={data?.upcomingTasks.length ?? 0}
-              label={STR.today.upcoming}
-            />
-            <StatTile
-              icon="clock-outline"
-              color="#16A34A"
-              value={data?.todayEvents.length ?? 0}
-              label={STR.today.events}
-            />
-          </View>
-
           {isEmpty ? (
-            <StateView status="empty" icon="weather-sunny" emptyText={STR.today.empty} emptyHint={STR.today.emptyHint}>
+            <StateView status="empty" icon="weather-sunny" emptyText={STR.navigation.noDeadlines}>
               <AppButton
                 label={STR.today.openSchedule}
                 icon="calendar-month-outline"
@@ -160,74 +133,10 @@ export default function TodayScreen() {
             </Section>
           ) : null}
 
-          {data && data.todayEvents.length > 0 ? (
-            <Section title={STR.today.events} color="#16A34A" count={data.todayEvents.length}>
-              {data.todayEvents.map((event) => {
-                const overdue = isOverdue(event.endTime);
-                return (
-                  <TouchableRipple
-                    key={event.id}
-                    onPress={() => openEvent(event)}
-                    style={styles.eventTouch}
-                  >
-                    <View style={[styles.eventRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
-                    <View style={[styles.eventTime, { backgroundColor: `${theme.colors.primary}14` }]}>
-                      <Text variant="labelMedium" style={{ color: theme.colors.primary, fontWeight: '700' }}>
-                        {formatTime(event.startTime)}
-                      </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {formatTime(event.endTime)}
-                      </Text>
-                    </View>
-                    <View style={styles.eventBody}>
-                      <Text variant="titleSmall" numberOfLines={2}>
-                        {event.title}
-                      </Text>
-                      {event.taskId ? (
-                        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          Có liên kết công việc
-                        </Text>
-                      ) : null}
-                    </View>
-                    <Icon source={overdue ? 'check-circle-outline' : 'clock-outline'} size={18} color={theme.colors.onSurfaceVariant} />
-                    </View>
-                  </TouchableRipple>
-                );
-              })}
-            </Section>
-          ) : null}
-
           <View style={styles.bottomSpace} />
         </ScrollView>
       )}
     </View>
-  );
-}
-
-function StatTile({
-  icon,
-  color,
-  value,
-  label,
-}: {
-  icon: string;
-  color: string;
-  value: number;
-  label: string;
-}) {
-  const theme = useTheme();
-  return (
-    <Surface style={[styles.statTile, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]} elevation={0}>
-      <View style={[styles.statIcon, { backgroundColor: `${color}19` }]}>
-        <Icon source={icon} size={18} color={color} />
-      </View>
-      <Text variant="headlineSmall" style={styles.statValue}>
-        {value}
-      </Text>
-      <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
-        {label}
-      </Text>
-    </Surface>
   );
 }
 

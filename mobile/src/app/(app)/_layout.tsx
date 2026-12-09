@@ -1,6 +1,10 @@
 import { Redirect, Stack } from 'expo-router';
 import React from 'react';
-import { useTheme } from 'react-native-paper';
+import { Appbar, useTheme } from 'react-native-paper';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { AppShell } from '@/components/AppShell';
+import { useAppNavigation } from '@/store/navigation';
 import { useSession } from '@/store/session';
 import { STR } from '@/utils/constants';
 
@@ -17,6 +21,12 @@ export default function AppLayout() {
   if (!isReady) return null;
   if (!isAuthenticated) return <Redirect href="/login" />;
 
+  return <AppShell><ApplicationStack /></AppShell>;
+}
+
+function ApplicationStack() {
+  const theme = useTheme();
+  const navigation = useAppNavigation();
   return (
     <Stack
       screenOptions={{
@@ -24,6 +34,7 @@ export default function AppLayout() {
         headerTintColor: theme.colors.onSurface,
         headerTitleStyle: { fontWeight: '600', fontSize: 18 },
         headerShadowVisible: false,
+        headerLeft: () => <View style={{ flexDirection: 'row' }}>{router.canGoBack() ? <Appbar.BackAction onPress={() => router.back()} /> : null}<Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation?.openDrawer} /></View>,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: theme.colors.background },
       }}

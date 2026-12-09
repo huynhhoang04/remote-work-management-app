@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setSessionExpiredHandler } from '../api/client';
 import { clearTokens, clearUser, loadTokens, loadUser, saveUser, setTokens } from '../api/tokenStore';
+import { queryClient } from './queryClient';
 import type { TokenResponse, UserDto } from '../types/api';
 
 interface SessionContextValue {
@@ -44,6 +45,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await clearTokens();
     await clearUser();
     setUser(null);

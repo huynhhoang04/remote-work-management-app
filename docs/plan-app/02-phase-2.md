@@ -282,3 +282,10 @@ src/app/(app)/      projects/[id]/{index,kanban,members,stats,labels,settings,au
 
 - Nhật ký hoạt động dùng `actorName` từ API, nhãn loại đối tượng tiếng Việt và nội dung metadata đã diễn giải. Bản ghi hệ thống hoặc API cũ thiếu tên có nhãn dự phòng.
 - Bộ lọc đổi vai trò dùng đúng mã `ROLE_CHANGED` của backend.
+
+
+## Cập nhật cải tổ ngày 09/12/2026
+
+Theo bộ tài liệu `../plan-cai-to/`, ứng dụng bổ sung theme tối theo nền Discord và lựa chọn sáng lưu trên thiết bị, app shell với drawer/footer toàn cục và component `MonthCalendar`. Footer dẫn tới Trang chủ, Lịch deadline, Thông báo và Cá nhân. Các route dự án/chat tiếp tục mở qua drawer.
+
+Lịch deadline gọi `/me/deadlines` bằng TanStack Query, chọn ngày để xem task. Lịch cá nhân dùng cùng lưới tháng và đánh dấu các ngày sự kiện đi qua. Trang chủ hiển thị trực tiếp danh sách deadline. Đăng xuất hủy query đang chạy và xóa cache người dùng, preference giao diện giữ trên thiết bị.
