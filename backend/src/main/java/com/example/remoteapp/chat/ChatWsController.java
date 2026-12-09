@@ -48,13 +48,13 @@ public class ChatWsController {
      * @reference docs/plan-backend/02-danh-sach-api.md §12
      */
     @MessageMapping("/chat.send")
-    public void send(@Payload WsSendMessageRequest request, Principal principal) {
+    public void send(@jakarta.validation.Valid @Payload WsSendMessageRequest request, Principal principal) {
         if (principal == null) {
             return;
         }
         chatService.send(request.conversationId(), UUID.fromString(principal.getName()),
                 new SendMessageRequest(request.content(), request.replyToId(),
-                        request.clientMessageId()));
+                        request.clientMessageId(), request.attachmentIds()));
     }
 
     /**
@@ -65,7 +65,7 @@ public class ChatWsController {
      * @reference docs/plan-backend/02-danh-sach-api.md §12
      */
     @MessageMapping("/conversations.read")
-    public void read(@Payload WsReadRequest request, Principal principal) {
+    public void read(@jakarta.validation.Valid @Payload WsReadRequest request, Principal principal) {
         if (principal == null) {
             return;
         }

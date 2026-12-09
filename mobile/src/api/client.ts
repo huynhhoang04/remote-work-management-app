@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { TokenResponse } from '../types/api';
 import { beginRequest, endRequest } from './activity';
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './tokenStore';
+import { tokenExpiresSoon } from '../utils/jwt';
 
 /**
  * Axios client duy nhất cho toàn app: gắn Bearer token + tự refresh (single-flight).
@@ -66,6 +67,12 @@ async function refreshAccessToken(): Promise<string | null> {
   } finally {
     refreshPromise = null;
   }
+}
+
+/** Dùng chung single-flight HTTP/STOMP trước mỗi lần reconnect. */
+export async function ensureFreshAccessToken(): Promise<string | null> {
+  const token = getAccessToken();
+  return token && !tokenExpiresSoon(token) ? token : refreshAccessToken();
 }
 
 api.interceptors.request.use((config) => {

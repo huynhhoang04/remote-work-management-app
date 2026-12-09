@@ -150,6 +150,13 @@ public class UserService {
                 .collect(Collectors.toMap(User::getId, User::getFullName, (left, right) -> left));
     }
 
+    /** Avatar công khai cho DTO chat, không lộ email.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Transactional(readOnly = true)
+    public String avatarUrl(UUID userId) {
+        return userId == null ? null : userRepository.findById(userId).map(User::getAvatarUrl).orElse(null);
+    }
+
     /**
      * Cập nhật avatar từ file upload (FR-A04).
      *

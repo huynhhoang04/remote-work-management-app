@@ -297,3 +297,7 @@ Trang dự án cải tổ hiển thị danh sách Kênh chat và Bảng công vi
 Lịch cá nhân có lựa chọn Báo bận khi được giao việc và gọi GET event theo id. Form tạo/sửa task và cửa sổ Chuyển dùng chung `AssigneeDialog`, hiển thị khoảng bận và vẫn cho chọn. Khoảng dài chia thành cửa sổ 93 ngày, nhóm thành viên tối đa 50 mỗi request. Trước xác nhận dialog refetch có timeout, lỗi availability vẫn cho tiếp tục.
 
 Khi gỡ người đang thực hiện cần lý do. Task form/transfer giữ clientRequestId theo draft để gửi lại. API assignee nhận version và reason. TaskTransferDialog gặp version conflict tải phiên bản mới, giữ lựa chọn/lý do để người dùng xem lại và xác nhận.
+
+### Cải tổ chat 09/12/2026
+
+Tin nhắn cùng căn trái với avatar/tên/giờ, reply, tệp/ảnh và reaction. Composer chỉ giữ emoji, dấu cộng và gửi; header mở cài đặt chung. DIRECT picker tìm đồng đội theo tên/dự án chung từ API, chọn một người. Quyền gửi lấy từ canSend/sendBlockedReason; không có nhóm nhỏ. HTTP mutation là đường gửi có ACK, STOMP nhận realtime; request id giữ nguyên khi gửi lại. History dùng cursor thời gian/id. Mark-read chỉ khi focus/foreground/gần cuối; có nút đến cuối khi đọc tin cũ. Cài đặt có mute, tab thành viên/ảnh/liên kết/tệp và quản lý tên/xóa theo vai trò. Media phân trang từ server.

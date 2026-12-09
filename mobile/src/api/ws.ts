@@ -1,5 +1,5 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs';
-import { API_BASE_URL } from './client';
+import { API_BASE_URL, ensureFreshAccessToken } from './client';
 import { getAccessToken } from './tokenStore';
 
 type MessageHandler = (message: IMessage) => void;
@@ -33,6 +33,7 @@ class RealtimeClient {
     if (this.client) return;
 
     const client = new Client({
+      beforeConnect: async () => { await ensureFreshAccessToken(); },
       webSocketFactory: () => {
         const url = websocketUrl();
         if (!url) {

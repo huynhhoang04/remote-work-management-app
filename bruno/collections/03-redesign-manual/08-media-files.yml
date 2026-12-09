@@ -1,0 +1,30 @@
+info:
+  name: 08 - Media Files
+  type: http
+  seq: 8
+  tags:
+  - redesign-manual
+http:
+  method: GET
+  url: '{{baseUrl}}/api/v1/conversations/{{qaConversationId}}/media?kind=FILE&page=0&size=20'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+  - type: tests
+    code: |-
+      test("HTTP 200", () => expect(res.status).to.equal(200));
+      test("Business invariant", () => { expect(res.body.content).to.be.an("array"); });
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: "READ ONLY: không đổi dữ liệu. "

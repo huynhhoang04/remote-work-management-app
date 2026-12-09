@@ -1,6 +1,5 @@
 package com.example.remoteapp.chat.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
@@ -13,10 +12,19 @@ import java.util.UUID;
  * @reference docs/plan-backend/02-danh-sach-api.md §8
  */
 public record SendMessageRequest(
-        @NotBlank(message = "Nội dung không được để trống")
         @Size(max = 4000, message = "Nội dung tối đa 4000 ký tự")
         String content,
 
         UUID replyToId,
-        UUID clientMessageId) {
+        UUID clientMessageId,
+        @Size(max = 10) java.util.List<UUID> attachmentIds) {
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    public SendMessageRequest {
+        content = content == null ? "" : content.trim();
+        attachmentIds = attachmentIds == null ? java.util.List.of() : attachmentIds;
+    }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    public SendMessageRequest(String content, UUID replyToId, UUID clientMessageId) {
+        this(content, replyToId, clientMessageId, java.util.List.of());
+    }
 }

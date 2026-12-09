@@ -1,0 +1,50 @@
+info:
+  name: 15 - Transfer Task
+  type: http
+  seq: 15
+  tags:
+  - redesign-manual
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/v1/tasks/{{qaTaskId}}/assignees'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "assigneeIds": [
+          "{{qaMemberId}}"
+        ],
+        "reason": "Kiểm thử chuyển người bằng Bruno",
+        "version": "VERSION_PLACEHOLDER",
+        "clientRequestId": "{{qaRequestId}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+      const rawVersion = bru.getEnvVar("qaTaskVersion");
+      if (rawVersion === "" || rawVersion == null) throw new Error("Nhập qaTaskVersion từ GET task hiện tại.");
+      const version = Number(rawVersion);
+      if (!Number.isInteger(version) || version < 0) throw new Error("Nhập qaTaskVersion từ GET task hiện tại.");
+      let body = req.getBody();
+        if (typeof body === "string") body = JSON.parse(body);
+      body.version = version;
+      req.setBody(body);
+  - type: tests
+    code: |-
+      test("HTTP 200", () => expect(res.status).to.equal(200));
+      test("Business invariant", () => { expect(res.body.assignees[0].userId).to.equal(bru.getEnvVar("qaMemberId")); });
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: "SIDE EFFECT: transfer-task. Gửi riêng từng request trên fixture QA local. Giữ\
+  \ nguyên qaRequestId/body khi retry, đổi mã khi thay payload. "

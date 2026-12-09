@@ -36,6 +36,12 @@ public class FileMeta extends BaseEntity {
     @Column(name = "message_id")
     private UUID messageId;
 
+    @Column(name = "conversation_id")
+    private UUID conversationId;
+
+    @Column(name = "public_avatar", nullable = false)
+    private boolean publicAvatar;
+
     /** Tên file gốc. */
     @Column(nullable = false, length = 255)
     private String name;

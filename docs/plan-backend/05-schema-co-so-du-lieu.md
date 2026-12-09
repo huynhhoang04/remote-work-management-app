@@ -601,3 +601,10 @@ Integration test `ProjectChannelMigrationTest` nâng DB từ V6 với task cha/c
 V8 thêm `schedule_events.blocks_assignment boolean NOT NULL default false`, `version bigint NOT NULL default 0`, CHECK start_time < end_time và partial index `(user_id,start_time,end_time)` với blocks_assignment=true. Lịch mới được service mặc định bật báo bận, các hàng cũ giữ false.
 
 V9 tạo `task_assignment_mutations` gồm UUID id/task_id/actor_id/client_request_id, request_hash varchar(64), previous_assignee_ids JSONB, target_assignee_ids JSONB, reason varchar(1000), response_snapshot JSONB và timestamps. Unique `(task_id,actor_id,client_request_id)`. Các FK trỏ tasks/users. Store JDBC thuộc module task, ghi cùng transaction với task và audit. Snapshot giữ kết quả cho retry, dữ liệu cũ/mới hỗ trợ truy nguyên thao tác giao việc.
+
+## Migration V10 — tệp chat, reaction và preference
+
+- conversation_members.muted BOOLEAN NOT NULL DEFAULT false.
+- messages.kind VARCHAR(20) NOT NULL DEFAULT USER; cursor index conversation_id/created_at DESC/id DESC cho message chưa xóa.
+- files.conversation_id UUID FK conversations, public_avatar BOOLEAN DEFAULT false NOT NULL; file cũ gắn message được backfill scope, avatar cũ được đánh dấu công khai với user đăng nhập. Index conversation_id/created_at cho media.
+- message_reactions: id UUID PK, message_id FK messages, user_id FK users, emoji_key VARCHAR(20), created_at; unique(message_id,user_id,emoji_key). Tập key được kiểm ở service.

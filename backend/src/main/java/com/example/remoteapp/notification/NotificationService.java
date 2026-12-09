@@ -35,6 +35,7 @@ public class NotificationService {
     private final UserService userService;
     private final PushSender pushSender;
     private final SimpMessagingTemplate messagingTemplate;
+    private final com.example.remoteapp.chat.ConversationPushPolicy conversationPushPolicy;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -46,11 +47,13 @@ public class NotificationService {
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public NotificationService(NotificationRepository notificationRepository, UserService userService,
-                               PushSender pushSender, SimpMessagingTemplate messagingTemplate) {
+                               PushSender pushSender, SimpMessagingTemplate messagingTemplate,
+                               com.example.remoteapp.chat.ConversationPushPolicy conversationPushPolicy) {
         this.notificationRepository = notificationRepository;
         this.userService = userService;
         this.pushSender = pushSender;
         this.messagingTemplate = messagingTemplate;
+        this.conversationPushPolicy = conversationPushPolicy;
     }
 
     /**
@@ -179,6 +182,7 @@ public class NotificationService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2
      */
     private void push(UUID userId, String title, String body, String refType, UUID refId) {
+        if ("CONVERSATION".equals(refType) && !conversationPushPolicy.allows(refId, userId)) return;
         List<String> tokens = userService.listFcmTokens(userId);
         if (tokens.isEmpty()) {
             return;

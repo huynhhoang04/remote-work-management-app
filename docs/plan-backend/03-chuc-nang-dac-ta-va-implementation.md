@@ -234,14 +234,14 @@ Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa ta
 
 **Đặc tả**
 - `GROUP`: nhiều kênh mỗi dự án. Kênh mặc định “chung” tạo lazy, unique default theo project. Membership lấy hiện tại từ dự án. OWNER/ADMIN tạo/đổi tên/xóa kênh bổ sung, xóa mềm và giữ lịch sử trong DB.
-- `DIRECT`: 1-1 theo cặp user, **idempotent** (gọi lại vẫn trả cùng 1 hội thoại).
+- `DIRECT`: đúng hai người, bắt buộc có dự án chung đang hoạt động khi tạo/gửi/reaction/upload. Cặp không còn dự án chung vẫn đọc lịch sử và tệp đã gửi, `canSend=false`. Không có nhóm chat nhỏ. Tạo dùng insert-on-conflict theo direct_key để chống cạnh tranh.
 - Mỗi hội thoại có `last_read_message_id` theo từng thành viên → **unreadCount** = số tin sau mốc đó (trừ tin của mình).
 
 **Implementation**
 - `conversations(project_id, type, direct_key)` + `conversation_members(last_read_message_id)`.
 - `ChatService.ensureGroupConversation(projectId)` dùng insert-on-conflict theo unique default active. Mỗi kênh có tên và version, tên active unique theo project. List hội thoại trả mọi kênh active.
 - `ChatService.createDirect(actorId, targetUserId)`: `direct_key = minId + "_" + maxId`, UNIQUE — tránh tạo trùng.
-- GROUP: đọc = `requireMember`, gửi = `requireRole(MEMBER)` (VIEWER không gửi được). DIRECT: kiểm `conversation_members` → `CONVERSATION_FORBIDDEN`.
+- GROUP: đọc = `requireMember`, gửi = `requireRole(MEMBER)` (VIEWER không gửi được). DIRECT kiểm membership và `ProjectService.hasCommonProject`; file dùng `ConversationAccessService` và `ProjectCollaborationService` (service chính sách độc lập, tránh vòng phụ thuộc). DTO có canSend/sendBlockedReason/muted. Preference mute chỉ tắt push, vẫn lưu trung tâm thông báo.
 
 ### F2. Gửi/nhận tin nhắn (realtime)
 
@@ -252,13 +252,14 @@ Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa ta
 
 **Implementation**
 - `BaseEntity.@PrePersist` gán `createdAt` ngay khi persist, trước khi dựng DTO hoặc broadcast. Các luồng tạo tin nhắn, sự kiện và bình luận trả timestamp ngay trong phản hồi đầu tiên. `updatedAt` tiếp tục do Hibernate quản lý.
-- **WS chính, REST là fallback:** `ChatWsController` (`/app/chat.send`) → `ChatService.sendMessage`:
+- REST và STOMP cùng gọi `ChatService.send`. Mobile nhận realtime qua STOMP, gửi qua mutation HTTP để nhận ACK rõ ràng và giữ clientMessageId khi retry:
   1. Check membership (không phải thành viên → `403 CONVERSATION_FORBIDDEN`).
-  2. Nếu `clientMessageId` đã tồn tại → trả message cũ (idempotent).
-  3. Lưu `messages` → broadcast `/topic/conversations.{id}` qua `SimpMessagingTemplate`.
+  2. Khóa conversation khi gửi. Nếu clientMessageId đã có, kiểm cùng sender/content/reply/attachmentIds rồi trả message cũ; khác body hoặc sender trả IDEMPOTENCY_KEY_REUSED.
+  3. Lưu messages và bind file cùng transaction; broadcast chỉ sau commit. Nội dung có thể rỗng khi có 1–10 tệp. Mỗi tệp phải đúng scope/owner và chưa được gửi.
   4. `NotificationService.notify(MESSAGE)` + FCM cho mọi thành viên **trừ người gửi** (không kiểm tra online — đơn giản, có thể tối ưu sau).
 - `WebSocketConfig` kiểm quyền SUBSCRIBE theo membership hiện tại và giới hạn SEND vào controller. Outbound frame topic kiểm lại quyền trước khi gửi để user đã bị gỡ hoặc kênh đã xóa ngừng nhận dữ liệu. Broker in-memory, endpoint `/ws` với `HandshakeInterceptor` kiểm tra JWT (query param `?token=` cho client không set được header).
-- **Read receipt:** `/app/conversations.read` hoặc `PATCH /conversations/{id}/read` → cập nhật `last_read_message_id` → broadcast `ReadReceiptDto` lên topic.
+- **Read receipt:** khóa quan hệ member, chỉ tiến cursor theo cặp createdAt/id, retry mốc cũ không lùi unread. History dùng before + beforeId với cùng thứ tự createdAt/id. Mobile chỉ mark-read khi chat focus, app foreground và đang ở cuối.
+- Reaction allowlist thumbsup/heart/laugh/tada/eyes/check, PUT/DELETE idempotent theo unique message/user/key. Event REACTION_CHANGED gửi sau commit qua topic `.events`; message USER giữ payload tương thích cũ và thêm kind/avatar/attachments/reactions.
 
 ---
 
@@ -280,13 +281,13 @@ Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa ta
 **Đặc tả**
 - Upload multipart ≤ 10MB, MIME whitelist (jpg, png, gif, webp, pdf, docx, xlsx, txt, zip) → `400 FILE_TOO_LARGE / FILE_TYPE_NOT_ALLOWED` nếu sai.
 - Gắn vào task hoặc tin nhắn; tải về qua `GET /files/{id}` (stream kèm Content-Type).
-- Quyền tải: thành viên dự án chứa file (file cá nhân như avatar: mọi người đã đăng nhập).
+- Quyền tải: kiểm scope hiện tại qua FileScopeAuthorizer của module task/chat. Upload chat chưa gửi chỉ owner được xem; đã gửi dùng quyền đọc conversation. File không scope chỉ owner được xem, riêng public_avatar cho mọi user đăng nhập.
 
 **Implementation**
 - Interface `StorageService` với 2 implementation:
   - `SupabaseStorageService` (`STORAGE_TYPE=supabase`): REST Supabase Storage, object key `{uuid}.{ext}`.
   - `LocalStorageService` (`STORAGE_TYPE=local`, mặc định): lưu `uploads/{uuid}.{ext}`, env `UPLOAD_DIR` — chỉ dev/test.
-- `files` row: `owner_id, project_id, task_id, message_id, name, mime_type, size, storage_key`.
+- `files` bổ sung conversation_id/public_avatar (V10), backfill file chat từ message và avatar hiện có. Bind tệp dùng khóa row, tối đa 10 tệp khác nhau; không cho xóa file đã gửi. Task upload suy project từ task, chặn scope giả.
 - `FileController.download`: proxy qua backend (`InputStreamResource`) + `Content-Disposition`, kiểm quyền dự án.
 - Avatar: `POST /users/me/avatar` → `FileService.storeAvatar` (chỉ ảnh ≤ 5MB) → `users.avatar_url = /api/v1/files/{id}`.
 

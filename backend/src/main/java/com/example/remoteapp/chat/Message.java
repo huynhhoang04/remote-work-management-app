@@ -41,6 +41,9 @@ public class Message extends BaseEntity {
     @Column(name = "client_message_id")
     private UUID clientMessageId;
 
+    @Column(nullable = false, length = 20)
+    private String kind = "USER";
+
     /** Soft delete. */
     @Column(name = "deleted_at")
     private Instant deletedAt;

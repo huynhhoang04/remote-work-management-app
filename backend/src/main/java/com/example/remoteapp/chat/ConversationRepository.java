@@ -48,6 +48,11 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
             """, nativeQuery = true)
     void initializeDefault(@Param("id") UUID id, @Param("projectId") UUID projectId);
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Modifying
+    @Query(value = "insert into conversations(id, type, direct_key) values (:id, 'DIRECT', :key) on conflict (direct_key) do nothing", nativeQuery = true)
+    void initializeDirect(@Param("id") UUID id, @Param("key") String key);
+
     /**
      * Hội thoại 1-1 theo khoá cặp user.
      *

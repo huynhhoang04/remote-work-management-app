@@ -200,3 +200,11 @@ Tags: `smoke`, `auth`, `users`, `devices`, `projects`, `members`, `invites`, `au
 - `02-auth-reset` tách riêng vì cần dán token từ email.
 - Format: **OpenCollection YAML**; multipart dùng `body.type: multipart-form` + `data[]`
   (`type: file`, `value` là **mảng** đường dẫn).
+
+## Cải tổ — collection 03 (15 request, chỉ local)
+
+Mở `03 - Redesign (manual local QA)`, chọn local. Login bằng request auth sẵn có, nhập access token QA vào Secret Variables `qaAccessToken`. Chuẩn bị một dự án QA riêng với hai thành viên và điền các UUID `qaProjectId`, `qaConversationId`, `qaMemberId`, `qaMessageId`, `qaTaskId` từ phản hồi API. Khoảng qaFrom/qaTo là Instant ISO-8601, tối đa 93 ngày.
+
+Gửi từng request, không chạy collection runner cho collection này vì có chuyển assignee/tạo resource. Request ghi có ghi chú side effect; collection chặn hostname ngoài loopback. Request chuyển cần qaTaskVersion từ GET task và qaRequestId UUID: giữ nguyên khi retry cùng payload. Tạo bảng/kênh có tên unique, kiểm danh sách trước khi retry timeout. Xóa dự án QA qua API sau khi kiểm thử. Các API bot/profile/email được bổ sung khi triển khai các giai đoạn tiếp theo.
+
+Inventory hiện tại: collection 00 có 2 request đọc, 01 có 103 request luồng cũ, 02 có 1 request reset thủ công, 03 có 15 request cải tổ thủ công. Các kiểm tra cạnh tranh, ownership, rollback và migration chạy bằng bộ integration PostgreSQL của backend.

@@ -51,3 +51,34 @@ variables:
   - name: inviteCode
     value: ""
     description: KẾT QUẢ request 15 bắt vào runtime.
+  - name: qaAccessToken
+    value: ""
+    description: Access token của tài khoản QA local sau login, nhập ở Secret Variables.
+    secret: true
+  - name: qaProjectId
+    value: ""
+    description: UUID dự án QA còn hoạt động, actor có ADMIN+ khi thử ghi.
+  - name: qaConversationId
+    value: ""
+    description: UUID kênh chat thuộc qaProjectId hoặc DIRECT của actor.
+  - name: qaMemberId
+    value: ""
+    description: UUID thành viên QA của dự án.
+  - name: qaMessageId
+    value: ""
+    description: UUID tin nhắn trong hội thoại QA.
+  - name: qaTaskId
+    value: ""
+    description: UUID task dùng riêng cho QA, không dùng task thật.
+  - name: qaTaskVersion
+    value: ""
+    description: Version hiện tại từ GET task, ví dụ 0.
+  - name: qaRequestId
+    value: ""
+    description: UUID tạo riêng cho một lần chuyển, giữ nguyên khi retry cùng body.
+  - name: qaFrom
+    value: ""
+    description: Instant ISO-8601 bắt đầu khoảng QA, từ nhỏ hơn đến và tối đa 93 ngày.
+  - name: qaTo
+    value: ""
+    description: Instant ISO-8601 cuối khoảng QA, khoảng nửa mở.

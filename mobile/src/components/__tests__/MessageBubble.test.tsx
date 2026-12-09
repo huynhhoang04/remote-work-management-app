@@ -28,21 +28,21 @@ function renderWithTheme(ui: React.ReactElement) {
 
 describe('MessageBubble', () => {
   test('hiển thị nội dung, người gửi, trả lời và trạng thái đã đọc', async () => {
-    const { getByText } = await renderWithTheme(
+    const { getByText, getAllByText } = await renderWithTheme(
       <MessageBubble message={message} isMine showSender isRead replyTo={replied} />,
     );
 
     expect(getByText('Mai họp lúc 9h nhé')).toBeTruthy();
-    expect(getByText('An')).toBeTruthy();
+    expect(getAllByText('An')).toHaveLength(2);
     expect(getByText('Chốt lịch họp')).toBeTruthy();
-    expect(getByText('· Đã đọc')).toBeTruthy();
+    expect(getByText('Đã đọc')).toBeTruthy();
   });
 
-  test('không hiện người gửi khi là tin của mình', async () => {
-    const { queryByText } = await renderWithTheme(
+  test('hiện tên cả ở tin của mình theo bố cục cùng căn trái', async () => {
+    const { getByText } = await renderWithTheme(
       <MessageBubble message={message} isMine />,
     );
 
-    expect(queryByText('An')).toBeNull();
+    expect(getByText('An')).toBeTruthy();
   });
 });

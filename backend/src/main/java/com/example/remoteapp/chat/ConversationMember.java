@@ -31,4 +31,7 @@ public class ConversationMember extends BaseEntity {
     /** Tin nhắn cuối đã đọc (null = chưa đọc gì). */
     @Column(name = "last_read_message_id")
     private UUID lastReadMessageId;
+
+    @Column(nullable = false)
+    private boolean muted;
 }

@@ -299,7 +299,7 @@ class FeatureIntegrationTest {
                     .andExpect(jsonPath("$.createdAt").isNotEmpty());
 
             chatWsController.send(new WsSendMessageRequest(UUID.fromString(conversationId),
-                    "STOMP timestamp", null, UUID.randomUUID()), () -> ownerId);
+                    "STOMP timestamp", null, UUID.randomUUID(), List.of()), () -> ownerId);
             assertThat(broadcasts).hasSize(2);
             for (Message<?> broadcast : broadcasts) {
                 JsonNode payload = objectMapper.readTree((byte[]) broadcast.getPayload());
@@ -610,6 +610,71 @@ class FeatureIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + memberRefresh + "\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1, §F2, §H */
+    @Test
+    void direct_requiresCommonProjectAndKeepsHistoryAndFilesAfterLeaving() throws Exception {
+        String emailA = "direct-a-" + UUID.randomUUID() + "@example.com";
+        String emailB = "direct-b-" + UUID.randomUUID() + "@example.com";
+        register(emailA, "password-123", "A"); register(emailB, "password-123", "B");
+        JsonNode a = login(emailA, "password-123"), b = login(emailB, "password-123");
+        String tokenA = a.path("accessToken").asText(), tokenB = b.path("accessToken").asText();
+        String userB = b.path("user").path("id").asText();
+        String create = "{\"userId\":\"" + userB + "\"}";
+        mockMvc.perform(post("/api/v1/conversations").header("Authorization", "Bearer " + tokenA)
+            .contentType(MediaType.APPLICATION_JSON).content(create)).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("DIRECT_COMMON_PROJECT_REQUIRED"));
+        String project = createProject(tokenA, "DIRECT policy");
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization", "Bearer " + tokenB)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + createInvite(tokenA, project) + "\"}"))
+            .andExpect(status().isOk());
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        String conversation;
+        try {
+            java.util.concurrent.Callable<String> make = () -> objectMapper.readTree(mockMvc.perform(post("/api/v1/conversations")
+                .header("Authorization", "Bearer " + tokenA).contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asText();
+            var first = pool.submit(make); var second = pool.submit(make);
+            conversation = first.get(); assertThat(second.get()).isEqualTo(conversation);
+        } finally { pool.shutdownNow(); }
+        MockMultipartFile file = new MockMultipartFile("file", "private.txt", "text/plain", "secret".getBytes());
+        String fileId = objectMapper.readTree(mockMvc.perform(multipart("/api/v1/conversations/" + conversation + "/uploads")
+            .file(file).header("Authorization", "Bearer " + tokenA)).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString()).path("id").asText();
+        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + tokenB)).andExpect(status().isBadRequest());
+        String clientId = UUID.randomUUID().toString();
+        String body = "{\"content\":\"\",\"attachmentIds\":[\"" + fileId + "\"],\"clientMessageId\":\"" + clientId + "\"}";
+        JsonNode message = objectMapper.readTree(mockMvc.perform(post("/api/v1/conversations/" + conversation + "/messages")
+            .header("Authorization", "Bearer " + tokenA).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.attachments[0].id").value(fileId))
+            .andReturn().getResponse().getContentAsString());
+        mockMvc.perform(post("/api/v1/conversations/" + conversation + "/messages")
+            .header("Authorization", "Bearer " + tokenA).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(message.path("id").asText()));
+        mockMvc.perform(post("/api/v1/conversations/" + conversation + "/messages")
+            .header("Authorization", "Bearer " + tokenB).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isConflict());
+        String reaction = "/api/v1/messages/" + message.path("id").asText() + "/reactions/heart";
+        for (int n = 0; n < 2; n++) mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(reaction)
+            .header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk()).andExpect(jsonPath("$[0].count").value(1));
+        mockMvc.perform(delete("/api/v1/projects/" + project + "/members/" + userB)
+            .header("Authorization", "Bearer " + tokenA)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/conversations/" + conversation).header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.canSend").value(false));
+        mockMvc.perform(get("/api/v1/conversations/" + conversation + "/messages").header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/conversations/" + conversation + "/messages").header("Authorization", "Bearer " + tokenB)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"blocked\"}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DIRECT_COMMON_PROJECT_REQUIRED"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(reaction)
+            .header("Authorization", "Bearer " + tokenB)).andExpect(status().isForbidden());
+        mockMvc.perform(multipart("/api/v1/conversations/" + conversation + "/uploads").file(file)
+            .header("Authorization", "Bearer " + tokenB)).andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> chatWsController.send(
+            new WsSendMessageRequest(UUID.fromString(conversation), "blocked ws", null, UUID.randomUUID(), List.of()),
+            () -> userB)).isInstanceOfSatisfying(com.example.remoteapp.common.AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(com.example.remoteapp.common.ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED));
     }
 
     private void register(String email, String password, String fullName) throws Exception {

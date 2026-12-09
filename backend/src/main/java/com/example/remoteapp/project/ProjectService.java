@@ -32,6 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectService {
 
+    /** Kiểm dự án chung còn hoạt động, phục vụ chính sách DIRECT.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional(readOnly = true)
+    public boolean hasCommonProject(UUID first, UUID second) {
+        return projectMemberRepository.hasCommonProject(first, second);
+    }
+
     private static final String ENTITY_TYPE = "PROJECT";
 
     private final ProjectRepository projectRepository;

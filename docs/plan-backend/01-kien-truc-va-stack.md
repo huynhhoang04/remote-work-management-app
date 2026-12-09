@@ -263,3 +263,7 @@ Client SEND /app/chat.send → ChatWsController → ChatService (lưu DB)
 - Response thành công: DTO trực tiếp (hoặc `Page<T>` khi phân trang); lỗi theo format thống nhất.
 - Logging: SLF4J; **không** log mật khẩu/token.
 - Test: service thuần (Mockito) + repository/controller (Testcontainers PostgreSQL).
+
+### Adapter scope file và chính sách DIRECT (V10)
+
+FileService nhận List<FileScopeAuthorizer>; TaskFileScopeAuthorizer chỉ dùng TaskRepository và ProjectPermissionService, ChatFileScopeAuthorizer gọi ConversationAccessService. ConversationAccessService dùng ProjectCollaborationService (chỉ ProjectMemberRepository), không phụ thuộc ProjectService/UserService/FileService, nên không tạo vòng bean. ChatService vẫn lấy DTO project qua ProjectService và file qua public FileService. NotificationService dùng ConversationPushPolicy để áp dụng mute/quyền đọc lúc push. Các WS message/reaction/read receipt và push chỉ phát sau commit.

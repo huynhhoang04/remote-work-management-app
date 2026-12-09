@@ -142,8 +142,8 @@ Free/busy chỉ trả khoảng giờ cho các target còn trong cùng project. T
 |---|---|---|---|
 | `GET /conversations` | Bearer | — | hội thoại của mình (GROUP theo dự án + DIRECT), kèm `unreadCount`, tin cuối |
 | `POST /conversations` | Bearer | `{userId}` | conversation DTO DIRECT (idempotent theo cặp user) |
-| `GET /conversations/{id}/messages?before=&size=` | Thành viên | `before` = Instant ISO-8601 | lịch sử tin (phân trang ngược, trả tăng dần) |
-| `POST /conversations/{id}/messages` | Member+ (GROUP) / thành viên (DIRECT) | `{content, replyToId?, clientMessageId?}` | message DTO (fallback khi WS lỗi; idempotent theo `clientMessageId`) |
+| `GET /conversations/{id}/messages?before=&beforeId=&size=` | Thành viên | `before` = Instant ISO-8601 | lịch sử tin (phân trang ngược, trả tăng dần) |
+| `POST /conversations/{id}/messages` | Member+ (GROUP) / thành viên (DIRECT) | `{content?, attachmentIds?, replyToId?, clientMessageId?}` | message DTO (fallback khi WS lỗi; idempotent theo `clientMessageId`) |
 | `PATCH /conversations/{id}/read` | Thành viên | `{lastReadMessageId}` | `204` (broadcast read receipt qua WS) |
 
 > GROUP: thành viên = thành viên dự án (kênh tạo lazy lần đầu); VIEWER không gửi được tin.
@@ -193,7 +193,7 @@ và diễn giải `status=`, `role=`, `assignees=`. Bản ghi cũ thiếu tên d
 | Hướng | Destination | Payload | Ghi chú |
 |---|---|---|---|
 | Handshake | `/ws` | JWT qua header `Authorization` hoặc query `?token=` | HandshakeInterceptor kiểm tra |
-| Client → Server | `/app/chat.send` | `{conversationId, content, replyToId?, clientMessageId}` | tương đương REST nhưng realtime |
+| Client → Server | `/app/chat.send` | `{conversationId, content?, attachmentIds?, replyToId?, clientMessageId}` | tương đương REST nhưng realtime |
 | Client → Server | `/app/conversations.read` | `{conversationId, lastReadMessageId}` | read receipt |
 | Server → Client | `/topic/conversations.{id}` | `MessageDto` / `ReadReceiptDto` | thành viên đang mở hội thoại |
 | Server → Client | `/user/queue/notifications` | `NotificationDto` | thông báo cá nhân khi app mở |
@@ -238,3 +238,16 @@ và diễn giải `status=`, `role=`, `assignees=`. Bản ghi cũ thiếu tên d
 | `RESOURCE_NOT_FOUND` | 404 | Đường dẫn không tồn tại sau khi qua xác thực |
 | `VALIDATION_ERROR` | 400 | Lỗi validate DTO/tham số |
 | `INTERNAL_ERROR` | 500 | Lỗi không xác định |
+
+### Mở rộng chat 09/12/2026 (V10)
+
+| Method/path | Input | Kết quả |
+|---|---|---|
+| GET /conversations/direct-candidates?q= | Tên/project tùy chọn | userId/fullName/avatarUrl/projectNames của đồng đội, không email |
+| PATCH /conversations/{id}/preferences | {muted:boolean} | Conversation DTO của actor |
+| POST /conversations/{id}/uploads | multipart file | 201 File DTO tạm, quyền gửi |
+| DELETE /conversations/{id}/uploads/{fileId} | — | 204 chỉ owner và chưa gửi |
+| PUT/DELETE /messages/{id}/reactions/{emojiKey} | thumbsup/heart/laugh/tada/eyes/check | Tổng hợp emojiKey/emoji/count/userIds |
+| GET /conversations/{id}/media?kind=&page=&size= | IMAGE/FILE/LINK, size 1–100 | Page<File DTO> với IMAGE/FILE, Page<Message DTO> với LINK |
+
+Conversation bổ sung canSend/sendBlockedReason/muted; Message bổ sung kind (USER), senderAvatarUrl, attachments và reactions. Nội dung 0–4000 ký tự, bắt buộc text hoặc 1–10 tệp. DIRECT tạo/gửi cần dự án chung hiện tại, kể cả STOMP. Thiếu quan hệ trả DIRECT_COMMON_PROJECT_REQUIRED (403). Lịch sử vẫn đọc được theo membership DIRECT. Idempotency key sai body/sender trả IDEMPOTENCY_KEY_REUSED (409); tệp sai scope/owner/đã dùng trả MESSAGE_ATTACHMENT_INVALID (400); emoji sai trả REACTION_INVALID (400). Read cursor tiến đơn điệu; app mới gửi cả before và beforeId. Event reaction có envelope eventType/conversationId/resourceId/payload/occurredAt trên topic conversations.{id}.events.

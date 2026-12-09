@@ -275,6 +275,10 @@ export interface UnreadCountDto {
 export type ConversationType = 'GROUP' | 'DIRECT';
 
 export interface MessageDto {
+  kind?: 'USER' | 'BOT_EVENT';
+  senderAvatarUrl?: string | null;
+  attachments?: FileDto[];
+  reactions?: ReactionDto[];
   id: string;
   conversationId: string;
   senderId: string;
@@ -286,6 +290,9 @@ export interface MessageDto {
 }
 
 export interface ConversationDto {
+  canSend?: boolean;
+  sendBlockedReason?: string | null;
+  muted?: boolean;
   version?: number;
   defaultChannel?: boolean;
   id: string;
@@ -306,10 +313,14 @@ export interface ReadReceiptDto {
 }
 
 export interface SendMessagePayload {
+  attachmentIds?: string[];
   content: string;
   replyToId?: string | null;
   clientMessageId?: string | null;
 }
+
+export interface ReactionDto { emojiKey: string; emoji: string; count: number; userIds: string[] }
+export interface DirectCandidateDto { userId: string; fullName: string; avatarUrl?: string | null; projectNames: string[] }
 
 // ---------------------------------------------------------------------------
 // Audit

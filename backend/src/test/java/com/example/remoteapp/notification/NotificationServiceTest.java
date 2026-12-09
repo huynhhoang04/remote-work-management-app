@@ -35,6 +35,7 @@ class NotificationServiceTest {
     @Mock private UserService userService;
     @Mock private PushSender pushSender;
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private com.example.remoteapp.chat.ConversationPushPolicy conversationPushPolicy;
 
     private NotificationService notificationService;
     private UUID userId;
@@ -42,7 +43,7 @@ class NotificationServiceTest {
     @BeforeEach
     void setUp() {
         notificationService = new NotificationService(notificationRepository, userService,
-                pushSender, messagingTemplate);
+                pushSender, messagingTemplate, conversationPushPolicy);
         userId = UUID.randomUUID();
     }
 
@@ -55,7 +56,7 @@ class NotificationServiceTest {
                 UUID.randomUUID(), "REMIND_1D:t:u");
 
         verify(notificationRepository, never()).save(any(Notification.class));
-        verifyNoInteractions(pushSender, messagingTemplate);
+        verifyNoInteractions(pushSender, messagingTemplate, conversationPushPolicy);
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
@@ -90,4 +91,25 @@ class NotificationServiceTest {
                         ex -> assertThat(ex.getErrorCode())
                                 .isEqualTo(ErrorCode.NOTIFICATION_NOT_FOUND));
     }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2, §F1 */
+    @Test
+    void mutedConversation_stillStoresAndBroadcastsWithoutPush() {
+        notificationService.notify(userId, NotificationType.MESSAGE, "T", "B", "CONVERSATION", UUID.randomUUID(), null);
+        verify(notificationRepository).save(any());
+        verify(messagingTemplate).convertAndSendToUser(eq(userId.toString()), eq("/queue/notifications"), any(Object.class));
+        verifyNoInteractions(pushSender);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @Test
+    void externalDelivery_waitsForTransactionCommit() {
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            notificationService.notify(userId, NotificationType.MESSAGE, "T", "B", "CONVERSATION", UUID.randomUUID(), null);
+            verifyNoInteractions(messagingTemplate, pushSender);
+            org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations().forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
+            verify(messagingTemplate).convertAndSendToUser(eq(userId.toString()), eq("/queue/notifications"), any(Object.class));
+        } finally { org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization(); }
+    }
+
 }

@@ -62,6 +62,8 @@ public class ChatService {
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
     private final AuditService auditService;
+    private final com.example.remoteapp.file.FileService fileService;
+    private final ReactionStore reactions;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -81,7 +83,7 @@ public class ChatService {
                        MessageRepository messageRepository, ProjectService projectService,
                        ProjectPermissionService permissionService, UserService userService,
                        NotificationService notificationService,
-                       SimpMessagingTemplate messagingTemplate, AuditService auditService) {
+                       SimpMessagingTemplate messagingTemplate, AuditService auditService, com.example.remoteapp.file.FileService fileService, ReactionStore reactions) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
@@ -91,6 +93,8 @@ public class ChatService {
         this.notificationService = notificationService;
         this.messagingTemplate = messagingTemplate;
         this.auditService = auditService;
+        this.fileService = fileService;
+        this.reactions = reactions;
     }
 
     /**
@@ -243,14 +247,13 @@ public class ChatService {
         if (name == null) {
             throw new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy người dùng");
         }
+        if (!projectService.hasCommonProject(actorId, targetId)) {
+            throw new AppException(ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED, "Bạn cần có dự án chung để gửi tin nhắn");
+        }
         String key = directKey(actorId, targetId);
+        conversationRepository.initializeDirect(UUID.randomUUID(), key);
         Conversation conversation = conversationRepository.findByDirectKey(key)
-                .orElseGet(() -> {
-                    Conversation created = new Conversation();
-                    created.setType(ConversationType.DIRECT);
-                    created.setDirectKey(key);
-                    return conversationRepository.save(created);
-                });
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy hội thoại"));
         ensureMember(conversation.getId(), actorId);
         ensureMember(conversation.getId(), targetId);
         return toConversationResponse(conversation, actorId, name,
@@ -268,14 +271,21 @@ public class ChatService {
      * @return danh sách tin nhắn
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     @Transactional(readOnly = true)
-    public List<MessageResponse> listMessages(UUID conversationId, UUID actorId, Instant before,
+    public List<MessageResponse> listMessages(UUID conversationId, UUID actorId, Instant before, Integer size) {
+        return listMessages(conversationId, actorId, before, null, size);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageResponse> listMessages(UUID conversationId, UUID actorId, Instant before, UUID beforeId,
                                               Integer size) {
         Conversation conversation = findConversation(conversationId);
         requireReadable(conversation, actorId);
         int pageSize = size == null ? DEFAULT_PAGE_SIZE : Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(0, pageSize);
-        List<Message> messages = before == null
+        if (beforeId != null && before == null) throw new AppException(ErrorCode.VALIDATION_ERROR, "Cursor thiếu thời gian");
+        List<Message> messages = beforeId != null ? messageRepository.cursor(conversationId, before, beforeId, pageable) : before == null
                 ? messageRepository.findByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(
                         conversationId, pageable)
                 : messageRepository
@@ -305,10 +315,19 @@ public class ChatService {
                 .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy hội thoại"));
         List<UUID> recipients = requireWritable(conversation, actorId);
 
+        if (request.content().length() > 4000 || (request.content().isBlank() && request.attachmentIds().isEmpty())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cần nội dung hoặc tệp đính kèm, nội dung tối đa 4000 ký tự");
+        }
         if (request.clientMessageId() != null) {
             Optional<Message> existing = messageRepository
                     .findByConversationIdAndClientMessageId(conversationId, request.clientMessageId());
             if (existing.isPresent()) {
+                Message saved = existing.get();
+                Set<UUID> savedFiles = fileService.listByMessage(saved.getId()).stream().map(com.example.remoteapp.file.dto.FileResponse::id).collect(Collectors.toSet());
+                if (!actorId.equals(saved.getSenderId()) || !request.content().equals(saved.getContent())
+                        || !java.util.Objects.equals(request.replyToId(), saved.getReplyToId()) || !savedFiles.equals(new java.util.HashSet<>(request.attachmentIds()))) {
+                    throw new AppException(ErrorCode.IDEMPOTENCY_KEY_REUSED, "Mã tin nhắn đã được dùng với nội dung khác");
+                }
                 return toMessage(existing.get(), userService.namesByIds(
                         Set.of(existing.get().getSenderId())));
             }
@@ -329,7 +348,8 @@ public class ChatService {
         message.setContent(request.content().trim());
         message.setReplyToId(request.replyToId());
         message.setClientMessageId(request.clientMessageId());
-        messageRepository.save(message);
+        messageRepository.saveAndFlush(message);
+        if (!request.attachmentIds().isEmpty()) fileService.bindChat(conversationId, message.getId(), actorId, request.attachmentIds());
 
         MessageResponse response = toMessage(message,
                 userService.namesByIds(Set.of(actorId)));
@@ -358,9 +378,13 @@ public class ChatService {
             throw new AppException(ErrorCode.MESSAGE_NOT_FOUND,
                     "Tin nhắn không thuộc hội thoại này");
         }
-        ConversationMember member = memberRepository
-                .findByConversationIdAndUserId(conversationId, actorId)
-                .orElseGet(() -> newMember(conversationId, actorId));
+        memberRepository.initialize(UUID.randomUUID(), conversationId, actorId);
+        ConversationMember member = memberRepository.findLocked(conversationId, actorId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_FORBIDDEN, "Không tìm thấy thành viên"));
+        if (member.getLastReadMessageId() != null) {
+            Message previous = messageRepository.findByIdAndDeletedAtIsNull(member.getLastReadMessageId()).orElse(null);
+            if (previous != null && compareMessage(previous, message) >= 0) return;
+        }
         member.setLastReadMessageId(lastReadMessageId);
         memberRepository.save(member);
         broadcast(conversationId, new ReadReceiptResponse(conversationId, actorId,
@@ -388,9 +412,7 @@ public class ChatService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1
      */
     private void ensureMember(UUID conversationId, UUID userId) {
-        if (!memberRepository.existsByConversationIdAndUserId(conversationId, userId)) {
-            memberRepository.save(newMember(conversationId, userId));
-        }
+        memberRepository.initialize(UUID.randomUUID(), conversationId, userId);
     }
 
     /**
@@ -447,9 +469,12 @@ public class ChatService {
             throw new AppException(ErrorCode.CONVERSATION_FORBIDDEN,
                     "Bạn không phải thành viên hội thoại này");
         }
+        UUID peer = peerId(conversation.getId(), actorId);
+        if (peer == null || !projectService.hasCommonProject(actorId, peer)) {
+            throw new AppException(ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED, "Bạn cần có dự án chung để gửi tin nhắn");
+        }
         return memberRepository.findByConversationId(conversation.getId()).stream()
-                .map(ConversationMember::getUserId)
-                .toList();
+                .map(ConversationMember::getUserId).toList();
     }
 
     /**
@@ -482,11 +507,10 @@ public class ChatService {
      * @reference docs/plan-backend/02-danh-sach-api.md §12
      */
     private void broadcast(UUID conversationId, Object payload) {
-        try {
-            messagingTemplate.convertAndSend(TOPIC_PREFIX + conversationId, payload);
-        } catch (RuntimeException ex) {
-            log.debug("Không broadcast được tới hội thoại {}: {}", conversationId, ex.getMessage());
-        }
+        afterCommit(() -> {
+            try { messagingTemplate.convertAndSend(TOPIC_PREFIX + conversationId, payload); }
+            catch (RuntimeException ex) { log.debug("Không broadcast được tới hội thoại {}", conversationId); }
+        });
     }
 
     /**
@@ -555,7 +579,10 @@ public class ChatService {
         return new ConversationResponse(conversation.getId(), conversation.getType().name(),
                 conversation.getProjectId(), name,
                 member == null ? null : member.getLastReadMessageId(), unread, lastMessage,
-                conversation.getCreatedAt(), conversation.getVersion(), conversation.isDefaultChannel());
+                conversation.getCreatedAt(), conversation.getVersion(), conversation.isDefaultChannel(),
+                canSend(conversation, actorId), canSend(conversation, actorId) ? null :
+                    (conversation.getType() == ConversationType.DIRECT ? "Bạn cần có dự án chung để gửi tin nhắn" : "Vai trò chỉ cho phép xem"),
+                member != null && member.isMuted());
     }
 
     /**
@@ -577,8 +604,7 @@ public class ChatService {
         if (lastRead == null) {
             return messageRepository.countByConversationIdAndSenderIdNot(conversationId, userId);
         }
-        return messageRepository.countByConversationIdAndSenderIdNotAndCreatedAtAfter(
-                conversationId, userId, lastRead.getCreatedAt());
+        return messageRepository.countUnread(conversationId, userId, lastRead.getCreatedAt(), lastRead.getId());
     }
 
     /**
@@ -593,7 +619,87 @@ public class ChatService {
         return new MessageResponse(message.getId(), message.getConversationId(),
                 message.getSenderId(), names.getOrDefault(message.getSenderId(), ""),
                 message.getContent(), message.getReplyToId(), message.getClientMessageId(),
-                message.getCreatedAt());
+                message.getCreatedAt(), message.getKind(), userService.avatarUrl(message.getSenderId()),
+                fileService.listByMessage(message.getId()), reactions.list(message.getId()));
+    }
+
+    private boolean canSend(Conversation conversation, UUID actorId) {
+        if (conversation.getType() == ConversationType.DIRECT) {
+            UUID peer = peerId(conversation.getId(), actorId);
+            return peer != null && projectService.hasCommonProject(actorId, peer);
+        }
+        try { permissionService.requireRole(conversation.getProjectId(), actorId, ProjectRole.MEMBER); return true; }
+        catch (AppException exception) { return false; }
+    }
+
+    private int compareMessage(Message first, Message second) {
+        int time = first.getCreatedAt().compareTo(second.getCreatedAt());
+        return time == 0 ? first.getId().toString().compareTo(second.getId().toString()) : time;
+    }
+
+    private void afterCommit(Runnable operation) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization() {
+                /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+                @Override public void afterCommit() { operation.run(); }
+            });
+        } else operation.run();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional
+    public ConversationResponse preferences(UUID conversationId, UUID actorId, boolean muted) {
+        Conversation conversation = findConversation(conversationId);
+        requireReadable(conversation, actorId);
+        ensureMember(conversationId, actorId);
+        ConversationMember member = memberRepository.findLocked(conversationId, actorId)
+            .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_FORBIDDEN, "Không tìm thấy thành viên"));
+        member.setMuted(muted);
+        return getConversation(conversationId, actorId);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Transactional
+    public List<com.example.remoteapp.chat.dto.ReactionResponse> react(UUID messageId, UUID actorId, String key, boolean added) {
+        Message message = messageRepository.findByIdAndDeletedAtIsNull(messageId)
+            .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND, "Không tìm thấy tin nhắn"));
+        Conversation conversation = conversationRepository.findByIdAndDeletedAtIsNull(message.getConversationId())
+            .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy hội thoại"));
+        requireWritable(conversation, actorId);
+        if (!ReactionStore.EMOJI.containsKey(key)) throw new AppException(ErrorCode.REACTION_INVALID, "Biểu cảm không hợp lệ");
+        reactions.set(messageId, actorId, key, added);
+        List<com.example.remoteapp.chat.dto.ReactionResponse> result = reactions.list(messageId);
+        Map<String, Object> event = Map.of("eventType", "REACTION_CHANGED", "conversationId", conversation.getId(), "resourceId", messageId, "payload", result, "occurredAt", Instant.now());
+        afterCommit(() -> messagingTemplate.convertAndSend(TOPIC_PREFIX + conversation.getId() + ".events", event));
+        return result;
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional(readOnly = true)
+    public List<DirectCandidate> candidates(UUID actorId, String query) {
+        Map<UUID, DirectCandidate> result = new java.util.LinkedHashMap<>();
+        for (ProjectResponse project : projectService.listForUser(actorId)) {
+            for (ProjectMemberResponse member : projectService.listMembers(project.id(), actorId)) {
+                if (member.userId().equals(actorId)) continue;
+                DirectCandidate old = result.get(member.userId());
+                List<String> names = new ArrayList<>(old == null ? List.of() : old.projectNames());
+                names.add(project.name());
+                result.put(member.userId(), new DirectCandidate(member.userId(), member.fullName(), userService.avatarUrl(member.userId()), names));
+            }
+        }
+        String keyword = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT).trim();
+        return result.values().stream().filter(item -> (item.fullName() + " " + String.join(" ", item.projectNames())).toLowerCase(java.util.Locale.ROOT).contains(keyword)).toList();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    public record DirectCandidate(UUID userId, String fullName, String avatarUrl, List<String> projectNames) { }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<MessageResponse> links(UUID conversationId, UUID actorId, Pageable pageable) {
+        requireReadable(findConversation(conversationId), actorId);
+        return messageRepository.links(conversationId, pageable).map(message -> toMessage(message,
+            userService.namesByIds(Set.of(message.getSenderId()))));
     }
 
     /**

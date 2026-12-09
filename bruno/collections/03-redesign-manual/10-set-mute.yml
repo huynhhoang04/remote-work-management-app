@@ -1,0 +1,37 @@
+info:
+  name: 10 - Set Mute
+  type: http
+  seq: 10
+  tags:
+  - redesign-manual
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/v1/conversations/{{qaConversationId}}/preferences'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "muted": true
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+  - type: tests
+    code: |-
+      test("HTTP 200", () => expect(res.status).to.equal(200));
+      test("Business invariant", () => { expect(res.body.muted).to.equal(true); });
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: "SIDE EFFECT: set-mute. Gửi riêng từng request trên fixture QA local. PUT/DELETE\
+  \ reaction và mute idempotent. "

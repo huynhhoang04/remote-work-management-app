@@ -1,6 +1,5 @@
 package com.example.remoteapp.chat.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
@@ -18,10 +17,10 @@ public record WsSendMessageRequest(
         @NotNull(message = "Hội thoại không được để trống")
         UUID conversationId,
 
-        @NotBlank(message = "Nội dung không được để trống")
         @Size(max = 4000, message = "Nội dung tối đa 4000 ký tự")
         String content,
 
         UUID replyToId,
-        UUID clientMessageId) {
+        UUID clientMessageId,
+        @Size(max = 10) java.util.List<UUID> attachmentIds) {
 }

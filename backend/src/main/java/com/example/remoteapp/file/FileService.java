@@ -43,6 +43,7 @@ public class FileService {
     private final FileRepository fileRepository;
     private final StorageService storageService;
     private final ProjectPermissionService permissionService;
+    private final List<FileScopeAuthorizer> authorizers;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -53,10 +54,11 @@ public class FileService {
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public FileService(FileRepository fileRepository, StorageService storageService,
-                       ProjectPermissionService permissionService) {
+                       ProjectPermissionService permissionService, List<FileScopeAuthorizer> authorizers) {
         this.fileRepository = fileRepository;
         this.storageService = storageService;
         this.permissionService = permissionService;
+        this.authorizers = authorizers;
     }
 
     /**
@@ -74,6 +76,12 @@ public class FileService {
     @Transactional
     public FileResponse storeAttachment(UUID actorId, MultipartFile file, UUID projectId,
                                         UUID taskId, UUID messageId) {
+        if (messageId != null) throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Tải tệp qua hội thoại trước khi gửi tin");
+        if (taskId != null) {
+            UUID actual = authorizer("TASK").requireWrite(taskId, actorId);
+            if (projectId != null && !projectId.equals(actual)) throw new AppException(ErrorCode.TASK_NOT_FOUND, "Công việc không thuộc dự án");
+            projectId = actual;
+        }
         if (projectId != null) {
             permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER);
         }
@@ -95,6 +103,7 @@ public class FileService {
     public String storeAvatar(UUID actorId, MultipartFile file) {
         validate(file, IMAGE_MIME, MAX_AVATAR_BYTES);
         FileMeta meta = persist(actorId, file, null, null, null);
+        meta.setPublicAvatar(true);
         return "/api/v1/files/" + meta.getId();
     }
 
@@ -110,9 +119,7 @@ public class FileService {
     @Transactional(readOnly = true)
     public FileDownload open(UUID actorId, UUID fileId) {
         FileMeta meta = findFile(fileId);
-        if (meta.getProjectId() != null) {
-            permissionService.requireMember(meta.getProjectId(), actorId);
-        }
+        requireReadable(meta, actorId);
         return new FileDownload(meta.getName(), meta.getMimeType(), meta.getSize(),
                 storageService.open(meta.getStorageKey()));
     }
@@ -128,6 +135,11 @@ public class FileService {
     @Transactional
     public void delete(UUID actorId, UUID fileId) {
         FileMeta meta = findFile(fileId);
+        requireReadable(meta, actorId);
+        if (meta.getMessageId() != null) throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Không thể xóa tệp đã gửi trong tin nhắn");
+        if (meta.getConversationId() != null && !meta.getOwnerId().equals(actorId)) {
+            throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Chỉ người tải lên được xóa tệp tạm");
+        }
         if (!meta.getOwnerId().equals(actorId)) {
             if (meta.getProjectId() == null) {
                 throw new AppException(ErrorCode.PROJECT_FORBIDDEN,
@@ -169,6 +181,81 @@ public class FileService {
         return fileRepository.findByTaskIdOrderByCreatedAtAsc(taskId).stream()
                 .map(FileResponse::from)
                 .toList();
+    }
+
+    /** Upload tạm có scope và owner, chưa chia sẻ cho người khác trước khi gửi tin.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @Transactional
+    public FileResponse uploadChat(UUID conversationId, UUID actorId, MultipartFile file) {
+        UUID projectId = authorizer("CONVERSATION").requireWrite(conversationId, actorId);
+        validate(file, ALLOWED_MIME, MAX_ATTACHMENT_BYTES);
+        FileMeta meta = persist(actorId, file, projectId, null, null);
+        meta.setConversationId(conversationId);
+        return FileResponse.from(meta);
+    }
+
+    /** Gắn atomically tối đa 10 file riêng của actor vào tin cùng scope.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @Transactional
+    public void bindChat(UUID conversationId, UUID messageId, UUID actorId, List<UUID> ids) {
+        if (ids.size() > 10 || ids.stream().anyMatch(java.util.Objects::isNull) || Set.copyOf(ids).size() != ids.size()) {
+            throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Chỉ được gửi tối đa 10 tệp khác nhau");
+        }
+        for (UUID id : ids.stream().sorted().toList()) {
+            FileMeta meta = fileRepository.findForUpdate(id).orElseThrow(() ->
+                    new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Không tìm thấy tệp đính kèm"));
+            if (!actorId.equals(meta.getOwnerId()) || !conversationId.equals(meta.getConversationId())
+                    || meta.getMessageId() != null || meta.getTaskId() != null) {
+                throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Tệp không thuộc bạn, sai hội thoại hoặc đã gửi");
+            }
+            meta.setMessageId(messageId);
+        }
+        fileRepository.flush();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @Transactional(readOnly = true)
+    public List<FileResponse> listByMessage(UUID messageId) {
+        return fileRepository.findByMessageIdOrderByCreatedAtAsc(messageId).stream().map(FileResponse::from).toList();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<FileResponse> chatMedia(UUID conversationId, UUID actorId,
+            boolean images, org.springframework.data.domain.Pageable pageable) {
+        authorizer("CONVERSATION").requireRead(conversationId, actorId);
+        return fileRepository.media(conversationId, images, pageable).map(FileResponse::from);
+    }
+
+    /** Xóa upload chưa gửi, URL phải khớp scope.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @Transactional
+    public void deleteChatUpload(UUID conversationId, UUID fileId, UUID actorId) {
+        FileMeta meta = findFile(fileId);
+        if (!conversationId.equals(meta.getConversationId()) || !actorId.equals(meta.getOwnerId()) || meta.getMessageId() != null) {
+            throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Không thể xóa tệp tạm này");
+        }
+        delete(actorId, fileId);
+    }
+
+    private FileScopeAuthorizer authorizer(String scope) {
+        return authorizers.stream().filter(item -> item.scope().equals(scope)).findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Không tìm thấy phạm vi tệp"));
+    }
+
+    private void requireReadable(FileMeta meta, UUID actorId) {
+        if (meta.getConversationId() != null) {
+            authorizer("CONVERSATION").requireRead(meta.getConversationId(), actorId);
+            if (meta.getMessageId() == null && !actorId.equals(meta.getOwnerId())) {
+                throw new AppException(ErrorCode.MESSAGE_ATTACHMENT_INVALID, "Tệp chưa được gửi");
+            }
+        } else if (meta.getTaskId() != null) {
+            authorizer("TASK").requireRead(meta.getTaskId(), actorId);
+        } else if (meta.getProjectId() != null) {
+            permissionService.requireMember(meta.getProjectId(), actorId);
+        } else if (!meta.isPublicAvatar() && !actorId.equals(meta.getOwnerId())) {
+            throw new AppException(ErrorCode.PROJECT_FORBIDDEN, "Bạn không có quyền xem tệp này");
+        }
     }
 
     /**

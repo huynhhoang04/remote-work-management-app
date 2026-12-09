@@ -57,6 +57,8 @@ class ChatServiceTest {
     @Mock private NotificationService notificationService;
     @Mock private SimpMessagingTemplate messagingTemplate;
     @Mock private AuditService auditService;
+    @Mock private com.example.remoteapp.file.FileService fileService;
+    @Mock private ReactionStore reactions;
 
     private ChatService chatService;
     private UUID actorId;
@@ -66,7 +68,7 @@ class ChatServiceTest {
     void setUp() {
         chatService = new ChatService(conversationRepository, memberRepository, messageRepository,
                 projectService, permissionService, userService, notificationService,
-                messagingTemplate, auditService);
+                messagingTemplate, auditService, fileService, reactions);
         actorId = UUID.randomUUID();
         otherId = UUID.randomUUID();
     }
@@ -124,8 +126,7 @@ class ChatServiceTest {
         member.setUserId(actorId);
         when(userService.namesByIds(Set.of(otherId))).thenReturn(Map.of(otherId, "Other"));
         when(conversationRepository.findByDirectKey(anyString())).thenReturn(Optional.of(existing));
-        when(memberRepository.existsByConversationIdAndUserId(conversationId, actorId)).thenReturn(true);
-        when(memberRepository.existsByConversationIdAndUserId(conversationId, otherId)).thenReturn(true);
+        when(projectService.hasCommonProject(actorId, otherId)).thenReturn(true);
         when(memberRepository.findByConversationIdAndUserId(conversationId, actorId))
                 .thenReturn(Optional.of(member));
         when(messageRepository.findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(
@@ -157,6 +158,9 @@ class ChatServiceTest {
         when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
         when(memberRepository.existsByConversationIdAndUserId(conversationId, actorId))
                 .thenReturn(true);
+        ConversationMember peer = new ConversationMember(); peer.setUserId(otherId);
+        when(memberRepository.findByConversationId(conversationId)).thenReturn(List.of(peer));
+        when(projectService.hasCommonProject(actorId, otherId)).thenReturn(true);
         when(messageRepository.findByConversationIdAndClientMessageId(conversationId,
                 clientMessageId)).thenReturn(Optional.of(existing));
         when(userService.namesByIds(Set.of(actorId))).thenReturn(Map.of(actorId, "Actor"));
@@ -182,7 +186,7 @@ class ChatServiceTest {
                         Instant.now()),
                 new ProjectMemberResponse(otherId, "Other", "o@example.com", "MEMBER",
                         Instant.now())));
-        when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> {
+        when(messageRepository.saveAndFlush(any(Message.class))).thenAnswer(invocation -> {
             Message saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
             return saved;
@@ -232,4 +236,37 @@ class ChatServiceTest {
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_FORBIDDEN));
     }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Test
+    void directCreation_rejectsUnrelatedUsers() {
+        when(userService.namesByIds(Set.of(otherId))).thenReturn(Map.of(otherId, "Other"));
+        assertThatThrownBy(() -> chatService.createDirect(actorId, new CreateDirectRequest(otherId)))
+            .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED));
+        verify(conversationRepository, never()).initializeDirect(any(), anyString());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Test
+    void directSend_requiresCurrentCommonProject() {
+        UUID id = UUID.randomUUID();
+        Conversation conversation = conversation(ConversationType.DIRECT, id, null);
+        ConversationMember peer = new ConversationMember(); peer.setUserId(otherId);
+        when(conversationRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(conversation));
+        when(memberRepository.existsByConversationIdAndUserId(id, actorId)).thenReturn(true);
+        when(memberRepository.findByConversationId(id)).thenReturn(List.of(peer));
+        assertThatThrownBy(() -> chatService.send(id, actorId, new SendMessageRequest("text", null, null)))
+            .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED));
+        verify(messageRepository, never()).saveAndFlush(any());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Test
+    void emptyMessage_rejectedAtServiceBoundary() {
+        UUID id = UUID.randomUUID(), projectId = UUID.randomUUID();
+        when(conversationRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(conversation(ConversationType.GROUP, id, projectId)));
+        assertThatThrownBy(() -> chatService.send(id, actorId, new SendMessageRequest("  ", null, null)))
+            .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
+        verify(messageRepository, never()).saveAndFlush(any());
+    }
+
 }

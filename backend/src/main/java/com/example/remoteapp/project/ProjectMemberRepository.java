@@ -12,6 +12,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @org.springframework.data.jpa.repository.Query("select count(a) > 0 from ProjectMember a, ProjectMember b, Project p "
+            + "where a.projectId = b.projectId and a.projectId = p.id and p.deletedAt is null "
+            + "and a.userId = :first and b.userId = :second")
+    boolean hasCommonProject(@org.springframework.data.repository.query.Param("first") UUID first,
+            @org.springframework.data.repository.query.Param("second") UUID second);
+
     /**
      * Tìm quan hệ thành viên theo dự án + người dùng.
      *

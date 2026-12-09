@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ConversationDto, MessageDto } from '../../types/api';
+import type { ConversationDto, MessageDto, SendMessagePayload } from '../../types/api';
 import { chatApi } from '../../api/chat';
 
 const MESSAGE_PAGE_SIZE = 30;
@@ -27,11 +27,11 @@ export function useMessages(conversationId: string) {
   return useInfiniteQuery({
     queryKey: ['messages', conversationId],
     queryFn: ({ pageParam }) =>
-      chatApi.messages(conversationId, pageParam as string | undefined, MESSAGE_PAGE_SIZE),
-    initialPageParam: undefined as string | undefined,
+      chatApi.messages(conversationId, pageParam?.before, MESSAGE_PAGE_SIZE, pageParam?.beforeId),
+    initialPageParam: undefined as { before: string; beforeId: string } | undefined,
     getNextPageParam: (lastPage: MessageDto[]) => {
       if (lastPage.length < MESSAGE_PAGE_SIZE) return undefined;
-      return lastPage[0]?.createdAt;
+      return lastPage[0] ? { before: lastPage[0].createdAt, beforeId: lastPage[0].id } : undefined;
     },
     enabled: Boolean(conversationId),
   });
@@ -41,7 +41,7 @@ export function useMessages(conversationId: string) {
 export function useSendMessage(conversationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { content: string; replyToId?: string | null; clientMessageId?: string | null }) =>
+    mutationFn: (payload: SendMessagePayload) =>
       chatApi.send(conversationId, payload),
     onSuccess: (message) => {
       appendMessageToCache(queryClient, message);

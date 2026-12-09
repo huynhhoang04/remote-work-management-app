@@ -14,6 +14,28 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
+    /** Cursor ổn định với các tin có cùng timestamp.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @org.springframework.data.jpa.repository.Query(value = "select * from messages where conversation_id=:conversation and deleted_at is null "
+            + "and (created_at,id) < (:before,:beforeId) order by created_at desc,id desc", nativeQuery = true)
+    List<Message> cursor(@org.springframework.data.repository.query.Param("conversation") UUID conversation,
+            @org.springframework.data.repository.query.Param("before") Instant before,
+            @org.springframework.data.repository.query.Param("beforeId") UUID beforeId, Pageable pageable);
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @org.springframework.data.jpa.repository.Query(value = "select count(*) from messages where conversation_id=:conversation and deleted_at is null "
+            + "and (sender_id is null or sender_id<>:actor) and (created_at,id) > (:after,:afterId)", nativeQuery = true)
+    long countUnread(@org.springframework.data.repository.query.Param("conversation") UUID conversation,
+            @org.springframework.data.repository.query.Param("actor") UUID actor,
+            @org.springframework.data.repository.query.Param("after") Instant after,
+            @org.springframework.data.repository.query.Param("afterId") UUID afterId);
+
+    /** Liên kết được tìm trong message, không trả nội dung hội thoại khác.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @org.springframework.data.jpa.repository.Query("select m from Message m where m.conversationId=:conversation and m.deletedAt is null "
+            + "and (m.content like '%https://%' or m.content like '%http://%') order by m.createdAt desc, m.id desc")
+    org.springframework.data.domain.Page<Message> links(@org.springframework.data.repository.query.Param("conversation") UUID conversation, Pageable pageable);
+
     /**
      * Trang tin nhắn mới nhất (phân trang ngược, không có mốc before).
      *
@@ -22,6 +44,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
      * @return danh sách mới nhất trước
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
+    @org.springframework.data.jpa.repository.Query("select m from Message m where m.conversationId=?1 and m.deletedAt is null order by m.createdAt desc,m.id desc")
     List<Message> findByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(
             UUID conversationId, Pageable pageable);
 

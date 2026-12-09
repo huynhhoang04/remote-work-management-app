@@ -11,6 +11,9 @@ collections:
   - name: "02 - Auth reset (manual)"
     path: "collections/02-auth-reset"
 
+  - name: "03 - Redesign (manual local QA)"
+    path: "collections/03-redesign-manual"
+
 specs:
 
 docs: "README.md"

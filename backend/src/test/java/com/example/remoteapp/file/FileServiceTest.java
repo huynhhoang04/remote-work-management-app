@@ -40,7 +40,7 @@ class FileServiceTest {
 
     @BeforeEach
     void setUp() {
-        fileService = new FileService(fileRepository, storageService, permissionService);
+        fileService = new FileService(fileRepository, storageService, permissionService, java.util.List.of());
         actorId = UUID.randomUUID();
     }
 

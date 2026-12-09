@@ -1,0 +1,40 @@
+info:
+  name: 04 - Availability
+  type: http
+  seq: 4
+  tags:
+  - redesign-manual
+http:
+  method: POST
+  url: '{{baseUrl}}/api/v1/projects/{{qaProjectId}}/availability'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "userIds": [
+          "{{qaMemberId}}"
+        ],
+        "from": "{{qaFrom}}",
+        "to": "{{qaTo}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+  - type: tests
+    code: |-
+      test("HTTP 200", () => expect(res.status).to.equal(200));
+      test("Business invariant", () => { expect(res.body.members[0]).not.to.have.property("title"); });
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: "READ ONLY: không đổi dữ liệu. "

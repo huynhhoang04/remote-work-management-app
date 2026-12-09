@@ -11,6 +11,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface FileRepository extends JpaRepository<FileMeta, UUID> {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select f from FileMeta f where f.id = :id")
+    java.util.Optional<FileMeta> findForUpdate(@org.springframework.data.repository.query.Param("id") UUID id);
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @org.springframework.data.jpa.repository.Query("select f from FileMeta f where f.conversationId = :id and f.messageId is not null "
+            + "and ((:images = true and f.mimeType like 'image/%') or (:images = false and f.mimeType not like 'image/%')) order by f.createdAt desc, f.id desc")
+    org.springframework.data.domain.Page<FileMeta> media(@org.springframework.data.repository.query.Param("id") UUID id,
+            @org.springframework.data.repository.query.Param("images") boolean images, org.springframework.data.domain.Pageable pageable);
+
     /**
      * Liệt kê file đính kèm của một task.
      *

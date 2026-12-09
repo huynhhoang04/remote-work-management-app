@@ -2,6 +2,7 @@ package com.example.remoteapp.chat;
 
 import com.example.remoteapp.chat.dto.ConversationResponse;
 import com.example.remoteapp.chat.dto.ChannelRequest;
+import com.example.remoteapp.file.FileService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatController {
 
     private final ChatService chatService;
+    private final FileService files;
 
     /**
      * Khởi tạo controller (constructor injection tường minh).
@@ -41,8 +43,62 @@ public class ChatController {
      * @param chatService nghiệp vụ chat
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
-    public ChatController(ChatService chatService) {
+    public ChatController(ChatService chatService, FileService files) {
         this.chatService = chatService;
+        this.files = files;
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @GetMapping("/conversations/direct-candidates")
+    public List<ChatService.DirectCandidate> candidates(@RequestParam(required = false) String q) {
+        return chatService.candidates(SecurityUtils.currentUserId(), q);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @PatchMapping("/conversations/{id}/preferences")
+    public ConversationResponse preferences(@PathVariable UUID id, @Valid @RequestBody PreferenceRequest request) {
+        return chatService.preferences(id, SecurityUtils.currentUserId(), request.muted());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    public record PreferenceRequest(@jakarta.validation.constraints.NotNull Boolean muted) { }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @PostMapping(value = "/conversations/{id}/uploads", consumes = "multipart/form-data")
+    public ResponseEntity<com.example.remoteapp.file.dto.FileResponse> upload(@PathVariable UUID id,
+            @org.springframework.web.bind.annotation.RequestPart("file") org.springframework.web.multipart.MultipartFile file) {
+        return ResponseEntity.status(201).body(files.uploadChat(id, SecurityUtils.currentUserId(), file));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */
+    @DeleteMapping("/conversations/{id}/uploads/{fileId}")
+    public ResponseEntity<Void> deleteUpload(@PathVariable UUID id, @PathVariable UUID fileId) {
+        files.deleteChatUpload(id, fileId, SecurityUtils.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @org.springframework.web.bind.annotation.PutMapping("/messages/{id}/reactions/{emojiKey}")
+    public List<com.example.remoteapp.chat.dto.ReactionResponse> react(@PathVariable UUID id, @PathVariable String emojiKey) {
+        return chatService.react(id, SecurityUtils.currentUserId(), emojiKey, true);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @DeleteMapping("/messages/{id}/reactions/{emojiKey}")
+    public List<com.example.remoteapp.chat.dto.ReactionResponse> unreact(@PathVariable UUID id, @PathVariable String emojiKey) {
+        return chatService.react(id, SecurityUtils.currentUserId(), emojiKey, false);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2, §H */
+    @GetMapping("/conversations/{id}/media")
+    public Object media(@PathVariable UUID id, @RequestParam String kind,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        if (page < 0 || size < 1 || size > 100 || !List.of("IMAGE", "FILE", "LINK").contains(kind)) {
+            throw new com.example.remoteapp.common.AppException(com.example.remoteapp.common.ErrorCode.VALIDATION_ERROR, "Phân trang hoặc loại nội dung không hợp lệ");
+        }
+        var pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        return kind.equals("LINK") ? chatService.links(id, SecurityUtils.currentUserId(), pageable)
+                : files.chatMedia(id, SecurityUtils.currentUserId(), kind.equals("IMAGE"), pageable);
     }
 
     /**
@@ -115,9 +171,10 @@ public class ChatController {
             @PathVariable UUID id,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant before,
+            @RequestParam(required = false) UUID beforeId,
             @RequestParam(required = false) Integer size) {
         return ResponseEntity.ok(chatService.listMessages(id, SecurityUtils.currentUserId(),
-                before, size));
+                before, beforeId, size));
     }
 
     /**

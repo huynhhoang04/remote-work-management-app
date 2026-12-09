@@ -3,6 +3,8 @@ package com.example.remoteapp.chat;
 import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
 import com.example.remoteapp.project.ProjectPermissionService;
+import com.example.remoteapp.project.ProjectCollaborationService;
+import com.example.remoteapp.project.ProjectRole;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,13 +18,34 @@ public class ConversationAccessService {
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
     private final ProjectPermissionService permissions;
+    private final ProjectCollaborationService projects;
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
     public ConversationAccessService(ConversationRepository conversations,
-            ConversationMemberRepository members, ProjectPermissionService permissions) {
+            ConversationMemberRepository members, ProjectPermissionService permissions, ProjectCollaborationService projects) {
         this.conversations = conversations;
         this.members = members;
         this.permissions = permissions;
+        this.projects = projects;
+    }
+
+    /** Quyền tạo nội dung mới, DIRECT mất dự án chung chỉ còn được đọc.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional(readOnly = true)
+    public UUID requireWritable(UUID conversationId, UUID actorId) {
+        requireReadable(conversationId, actorId);
+        Conversation conversation = conversations.findById(conversationId).orElseThrow(() ->
+                new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy hội thoại"));
+        if (conversation.getType() == ConversationType.GROUP) {
+            permissions.requireRole(conversation.getProjectId(), actorId, ProjectRole.MEMBER);
+        } else {
+            UUID peer = members.findByConversationId(conversationId).stream()
+                    .map(ConversationMember::getUserId).filter(id -> !id.equals(actorId)).findFirst().orElse(null);
+            if (peer == null || !projects.hasCommonProject(actorId, peer)) {
+                throw new AppException(ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED, "Bạn cần có dự án chung để gửi tin nhắn");
+            }
+        }
+        return conversation.getProjectId();
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
