@@ -20,6 +20,7 @@ import java.util.UUID;
  * @param assigneeIds danh sách assignee đầy đủ (null = giữ nguyên)
  * @param position    vị trí Kanban mới
  * @param version     phiên bản client đang giữ (chống ghi đè lạc hậu)
+ * @param boardId bảng công việc trong dự án
  * @reference docs/plan-backend/02-danh-sach-api.md §5
  */
 public record TaskUpdateRequest(
@@ -36,5 +37,5 @@ public record TaskUpdateRequest(
         List<UUID> labelIds,
         List<UUID> assigneeIds,
         Double position,
-        Long version) {
+        Long version, UUID boardId) {
 }

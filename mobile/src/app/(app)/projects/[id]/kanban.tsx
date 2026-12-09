@@ -12,9 +12,10 @@ import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
 import { TaskCard } from '@/components/TaskCard';
 import { useMembers, useProject } from '@/features/projects/hooks';
-import { useChangeTaskPosition, useLabels, useProjectTasks } from '@/features/tasks/hooks';
+import { useBoards, useChangeTaskPosition, useLabels, useProjectTasks } from '@/features/tasks/hooks';
 import { spacing, statusColors } from '@/theme/tokens';
 import type { TaskDto, TaskPriority, TaskStatus } from '@/types/api';
+import { useSession } from '@/store/session';
 import { STR } from '@/utils/constants';
 
 const STATUSES: TaskStatus[] = ['TODO', 'DOING', 'REVIEW', 'DONE'];
@@ -30,14 +31,17 @@ interface FilterOption {
  * @reference docs/plan-app/02-phase-2.md §5.4
  */
 export default function ProjectKanbanScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, boardId } = useLocalSearchParams<{ id: string; boardId?: string }>();
   const theme = useTheme();
   const { show } = useSnackbar();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
 
   const project = useProject(id);
-  const tasks = useProjectTasks(id);
+  const tasks = useProjectTasks(id, boardId);
+  const boards = useBoards(id);
+  const { user } = useSession();
+  const [mineOnly, setMineOnly] = useState(false);
   const members = useMembers(id);
   const labels = useLabels(id);
   const moveTask = useChangeTaskPosition(id);
@@ -53,6 +57,7 @@ export default function ProjectKanbanScreen() {
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     return (tasks.data ?? []).filter((task) => {
+      if (mineOnly && !task.assignees.some((item) => item.userId === user?.id)) return false;
       if (keyword && !task.title.toLowerCase().includes(keyword) && !(task.description ?? '').toLowerCase().includes(keyword)) {
         return false;
       }
@@ -61,7 +66,7 @@ export default function ProjectKanbanScreen() {
       if (label && !task.labels.some((item) => item.id === label)) return false;
       return true;
     });
-  }, [tasks.data, query, priority, assignee, label]);
+  }, [tasks.data, query, priority, assignee, label, mineOnly, user?.id]);
 
   const sections = useMemo(
     () =>
@@ -77,7 +82,7 @@ export default function ProjectKanbanScreen() {
 
   const handleMove = useCallback(
     (task: TaskDto, status: TaskStatus, position: number) => {
-      queryClient.setQueryData<TaskDto[]>(['tasks', id], (current) =>
+      queryClient.setQueryData<TaskDto[]>(boardId ? ['tasks', id, boardId] : ['tasks', id], (current) =>
         current?.map((item) => (item.id === task.id ? { ...item, status, position } : item)),
       );
       moveTask.mutate(
@@ -97,7 +102,7 @@ export default function ProjectKanbanScreen() {
     router.push(`/tasks/${task.id}`);
   }, []);
 
-  const createTask = () => router.push(`/tasks/new?projectId=${id}`);
+  const createTask = () => router.push(`/tasks/new?projectId=${id}${boardId ? `&boardId=${boardId}` : ''}`);
 
   const clearFilters = () => {
     setPriority(undefined);
@@ -121,7 +126,7 @@ export default function ProjectKanbanScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <Stack.Screen
         options={{
-          title: project.data?.name ?? STR.tasks.title,
+          title: boards.data?.find((board) => board.id === boardId)?.name ?? project.data?.name ?? STR.tasks.title,
           headerRight: () => (
             <IconButton
               icon={view === 'board' ? 'view-list-outline' : 'view-column-outline'}
@@ -132,6 +137,10 @@ export default function ProjectKanbanScreen() {
       />
 
       <View style={styles.filters}>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Chip selected={mineOnly} onPress={() => setMineOnly(true)}>{STR.tasks.mine}</Chip>
+          <Chip selected={!mineOnly} onPress={() => setMineOnly(false)}>{STR.tasks.team}</Chip>
+        </View>
         <Searchbar
           placeholder={STR.common.search}
           value={query}

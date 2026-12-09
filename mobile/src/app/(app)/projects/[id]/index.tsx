@@ -1,227 +1,172 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Dialog, IconButton, List, Menu, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { chatApi } from '@/api/chat';
+import { tasksApi } from '@/api/tasks';
 import { normalizeError } from '@/api/errors';
 import { InviteCard } from '@/components/InviteCard';
-import { MemberRow } from '@/components/MemberRow';
 import { RoleChip } from '@/components/RoleChip';
 import { useSnackbar } from '@/components/SnackbarProvider';
-import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
-import {
-  useCreateInvite,
-  useInvites,
-  useMembers,
-  useProject,
-  useRevokeInvite,
-} from '@/features/projects/hooks';
+import { useChannels } from '@/features/chat/hooks';
+import { useBoards } from '@/features/tasks/hooks';
+import { useCreateInvite, useInvites, useMembers, useProject, useRevokeInvite } from '@/features/projects/hooks';
+import type { AppTheme } from '@/theme/paperTheme';
 import { radius, spacing } from '@/theme/tokens';
-import { formatDate } from '@/utils/format';
 import { STR } from '@/utils/constants';
+import { boardNameSchema, channelNameSchema } from '@/schemas/project';
 
-interface Shortcut {
-  icon: string;
-  label: string;
-  onPress: () => void;
-  color: string;
+interface ResourceForm {
+  kind: 'board' | 'channel';
+  id?: string;
+  name: string;
+  version?: number;
+  protected?: boolean;
 }
 
-/**
- * Tổng quan dự án + lối tắt tới công việc/thành viên/thống kê/cài đặt.
- * @reference docs/plan-app/02-phase-2.md §5.3
- */
+/** Trang dự án với danh sách kênh chat và bảng công việc. */
 export default function ProjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const theme = useTheme();
+  const theme = useTheme<AppTheme>();
   const { show } = useSnackbar();
-
+  const queryClient = useQueryClient();
   const project = useProject(id);
   const members = useMembers(id);
+  const boards = useBoards(id);
+  const channels = useChannels(id);
   const canManage = project.data?.role === 'OWNER' || project.data?.role === 'ADMIN';
-  const isOwner = project.data?.role === 'OWNER';
-  const invites = useInvites(id, Boolean(canManage));
+  const invites = useInvites(id, canManage);
   const createInvite = useCreateInvite(id);
   const revokeInvite = useRevokeInvite(id);
+  const [inviteVisible, setInviteVisible] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [resource, setResource] = useState<ResourceForm | null>(null);
+  const [name, setName] = useState('');
+  const [formError, setFormError] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
 
-  const invite = invites.data?.[0] ?? null;
-  const isLoading = project.isPending || members.isPending;
-  const error = project.error ?? members.error;
-
-  const onCreateInvite = async () => {
-    try {
-      await createInvite.mutateAsync(undefined);
-      show(STR.projects.inviteCreated);
-    } catch (inviteError) {
-      show(normalizeError(inviteError).message);
-    }
-  };
-
-  const onCopy = async (code: string) => {
-    await Clipboard.setStringAsync(code);
-    show(STR.projects.copied);
-  };
-
-  const onRevoke = async (inviteId: string) => {
-    try {
-      await revokeInvite.mutateAsync(inviteId);
-      show(STR.projects.inviteRevoked);
-    } catch (inviteError) {
-      show(normalizeError(inviteError).message);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <View style={[styles.fill, { backgroundColor: theme.colors.background }]}>
-        <Stack.Screen options={{ title: '' }} />
-        <SkeletonList count={3} />
-      </View>
-    );
+  async function refreshResources() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['boards', id] }),
+      queryClient.invalidateQueries({ queryKey: ['channels', id] }),
+      queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+    ]);
   }
 
-  if (error || !project.data) {
-    return (
-      <StateView
-        status="error"
-        errorText={normalizeError(error).message}
-        onRetry={() => {
-          void project.refetch();
-          void members.refetch();
-        }}
-      />
-    );
+  const saveResource = useMutation({
+    mutationFn: async () => {
+      if (!resource) return;
+      const trimmed = name.trim();
+      if (resource.kind === 'board') {
+        return resource.id
+          ? tasksApi.updateBoard(resource.id, trimmed, resource.version!)
+          : tasksApi.createBoard(id, trimmed);
+      }
+      return resource.id
+        ? chatApi.updateChannel(resource.id, trimmed, resource.version!)
+        : chatApi.createChannel(id, trimmed);
+    },
+    onSuccess: async () => { setResource(null); await refreshResources(); },
+    onError: (error) => setFormError(normalizeError(error).message),
+  });
+  const removeResource = useMutation({
+    mutationFn: async () => {
+      if (!resource?.id) return;
+      return resource.kind === 'board'
+        ? tasksApi.deleteBoard(resource.id, resource.version!)
+        : chatApi.deleteChannel(resource.id, resource.version!);
+    },
+    onSuccess: async () => { setResource(null); await refreshResources(); },
+    onError: (error) => setFormError(normalizeError(error).message),
+  });
+
+  function openResource(next: ResourceForm) {
+    setDeleteConfirm(false);
+    setName(next.name);
+    setFormError('');
+    setResource(next);
   }
 
-  const shortcuts: Shortcut[] = [
-    { icon: 'view-column-outline', label: STR.projectsExtra.tasksShortcut, color: '#2C63E8', onPress: () => router.push(`/projects/${id}/kanban`) },
-    { icon: 'account-group-outline', label: STR.projectsExtra.membersShortcut, color: '#7C3AED', onPress: () => router.push(`/projects/${id}/members`) },
-    { icon: 'chart-donut', label: STR.projectsExtra.statsShortcut, color: '#16A34A', onPress: () => router.push(`/projects/${id}/stats`) },
-    { icon: 'label-outline', label: STR.projectsExtra.labelsShortcut, color: '#F97316', onPress: () => router.push(`/projects/${id}/labels`) },
-  ];
-  if (canManage) {
-    shortcuts.push({ icon: 'cog-outline', label: STR.projectsExtra.settings, color: '#64748B', onPress: () => router.push(`/projects/${id}/settings`) });
+  function submitResource() {
+    const schema = resource?.kind === 'channel' ? channelNameSchema : boardNameSchema;
+    if (!schema.safeParse(name).success) { setFormError(STR.projects.nameRequired); return; }
+    saveResource.mutate();
   }
-  if (isOwner) {
-    shortcuts.push({ icon: 'history', label: STR.projectsExtra.audit, color: '#0EA5E9', onPress: () => router.push(`/projects/${id}/audit`) });
-  }
+
+  const error = project.error ?? boards.error ?? channels.error;
+  if (project.isPending || boards.isPending || channels.isPending) return <StateView status="loading" />;
+  if (error || !project.data) return <StateView status="error" errorText={normalizeError(error).message} onRetry={() => { void project.refetch(); void boards.refetch(); void channels.refetch(); }} />;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <Stack.Screen options={{ title: project.data.name }} />
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Card mode="elevated" style={styles.card}>
-          <Card.Content>
-            <View style={styles.titleRow}>
-              <Text variant="titleLarge" style={styles.name}>
-                {project.data.name}
-              </Text>
-              <RoleChip role={project.data.role} />
-            </View>
-            {project.data.description ? (
-              <Text variant="bodyMedium" style={[styles.description, { color: theme.colors.onSurfaceVariant }]}>
-                {project.data.description}
-              </Text>
-            ) : null}
-            <View style={styles.metaRow}>
-              <Icon source="calendar-blank-outline" size={14} color={theme.colors.onSurfaceVariant} />
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {STR.projects.createdOn} {formatDate(project.data.createdAt)}
-              </Text>
-            </View>
-          </Card.Content>
-        </Card>
-
-        <View style={styles.shortcuts}>
-          {shortcuts.map((shortcut) => (
-            <TouchableRipple
-              key={shortcut.label}
-              onPress={shortcut.onPress}
-              borderless
-              style={styles.shortcutWrap}
-            >
-              <View style={[styles.shortcut, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
-                <View style={[styles.shortcutIcon, { backgroundColor: `${shortcut.color}19` }]}>
-                  <Icon source={shortcut.icon} size={22} color={shortcut.color} />
-                </View>
-                <Text variant="labelLarge" numberOfLines={2} style={styles.shortcutLabel}>
-                  {shortcut.label}
-                </Text>
-                <Icon source="chevron-right" size={18} color={theme.colors.onSurfaceVariant} />
-              </View>
-            </TouchableRipple>
-          ))}
+      <Stack.Screen options={{ title: project.data.name, headerRight: () => (
+        <Menu visible={menuVisible} onDismiss={() => setMenuVisible(false)} anchor={<IconButton icon="dots-horizontal" accessibilityLabel={STR.projects.manageResource} onPress={() => setMenuVisible(true)} />}>
+          <Menu.Item title={STR.projects.membersTitle} onPress={() => { setMenuVisible(false); router.push(`/projects/${id}/members`); }} />
+          <Menu.Item title={STR.projectsExtra.statsShortcut} onPress={() => { setMenuVisible(false); router.push(`/projects/${id}/stats`); }} />
+          <Menu.Item title={STR.projectsExtra.labelsShortcut} onPress={() => { setMenuVisible(false); router.push(`/projects/${id}/labels`); }} />
+          {canManage ? <Menu.Item title={STR.projectsExtra.settings} onPress={() => { setMenuVisible(false); router.push(`/projects/${id}/settings`); }} /> : null}
+          {project.data?.role === 'OWNER' ? <Menu.Item title={STR.projectsExtra.audit} onPress={() => { setMenuVisible(false); router.push(`/projects/${id}/audit`); }} /> : null}
+        </Menu>
+      ) }} />
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={[styles.projectHeader, { backgroundColor: theme.colors.navigationSurface }]}>
+          <View style={styles.titleRow}>
+            <Text variant="headlineSmall" style={styles.title} onPress={canManage ? () => router.push(`/projects/${id}/settings`) : undefined}>{project.data.name}</Text>
+            <RoleChip role={project.data.role} />
+          </View>
+          {project.data.description ? <Text style={{ color: theme.colors.onSurfaceVariant }}>{project.data.description}</Text> : null}
+          <Button icon="account-group-outline" textColor={theme.colors.link} onPress={() => router.push(`/projects/${id}/members`)}>{members.data?.length ?? 0} {STR.projects.membersTitle.toLowerCase()}</Button>
+          {canManage ? <Button mode="contained" icon="account-plus-outline" onPress={() => setInviteVisible(true)}>{STR.projects.addMember}</Button> : null}
         </View>
-
-        <InviteCard
-          invite={invite}
-          canManage={Boolean(canManage)}
-          creating={createInvite.isPending}
-          onCreate={onCreateInvite}
-          onCopy={onCopy}
-          onRevoke={onRevoke}
-        />
-
         <View style={styles.sectionHeader}>
-          <Icon source="account-group-outline" size={18} color={theme.colors.primary} />
-          <Text variant="titleSmall" style={styles.sectionTitle}>
-            {STR.projects.membersTitle} ({members.data?.length ?? 0})
-          </Text>
-          <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.primary }}
-            onPress={() => router.push(`/projects/${id}/members`)}
-          >
-            Xem tất cả
-          </Text>
+          <Text variant="titleMedium" style={styles.title}>{STR.navigation.channels}</Text>
+          {canManage ? <IconButton icon="plus" accessibilityLabel={STR.projects.createChannel} onPress={() => openResource({ kind: 'channel', name: '' })} /> : null}
         </View>
-
-        <Card mode="elevated" style={styles.card}>
-          <Card.Content style={styles.noPadding}>
-            {members.data && members.data.length > 0 ? (
-              members.data.slice(0, 5).map((member, index) => (
-                <View key={member.userId}>
-                  {index > 0 ? <Divider /> : null}
-                  <MemberRow member={member} />
-                </View>
-              ))
-            ) : (
-              <Text variant="bodyMedium" style={[styles.emptyMembers, { color: theme.colors.onSurfaceVariant }]}>
-                {STR.projects.noMembers}
-              </Text>
-            )}
-          </Card.Content>
-        </Card>
+        {channels.data?.map((channel) => <List.Item key={channel.id} title={channel.name} titleStyle={styles.resourceTitle}
+          left={(props) => <List.Icon {...props} icon="pound" />} onPress={() => router.push(`/chat/${channel.id}`)}
+          right={() => canManage ? <IconButton icon="cog-outline" accessibilityLabel={`${STR.projects.manageResource} ${channel.name}`} onPress={() => openResource({ kind: 'channel', id: channel.id, name: channel.name, version: channel.version, protected: channel.defaultChannel })} /> : null} />)}
+        <View style={styles.sectionHeader}>
+          <Text variant="titleMedium" style={styles.title}>{STR.navigation.boards}</Text>
+          {canManage ? <IconButton icon="plus" accessibilityLabel={STR.projects.createBoard} onPress={() => openResource({ kind: 'board', name: '' })} /> : null}
+        </View>
+        {boards.data?.map((board) => <List.Item key={board.id} title={board.name} titleStyle={styles.resourceTitle}
+          left={(props) => <List.Icon {...props} icon="view-column-outline" />} onPress={() => router.push(`/projects/${id}/kanban?boardId=${board.id}`)}
+          right={() => canManage ? <IconButton icon="cog-outline" accessibilityLabel={`${STR.projects.manageResource} ${board.name}`} onPress={() => openResource({ kind: 'board', id: board.id, name: board.name, version: board.version, protected: board.defaultBoard })} /> : null} />)}
       </ScrollView>
+      <Portal>
+        <Dialog visible={inviteVisible} onDismiss={() => setInviteVisible(false)}>
+          <Dialog.Title>{STR.projects.addMember}</Dialog.Title>
+          <Dialog.Content><InviteCard invite={invites.data?.[0] ?? null} canManage={canManage} creating={createInvite.isPending}
+            onCreate={async () => { try { await createInvite.mutateAsync(undefined); } catch (error) { show(normalizeError(error).message); } }}
+            onCopy={async (code) => { await Clipboard.setStringAsync(code); show(STR.projects.copied); }}
+            onRevoke={async (inviteId) => { try { await revokeInvite.mutateAsync(inviteId); } catch (error) { show(normalizeError(error).message); } }} /></Dialog.Content>
+          <Dialog.Actions><Button onPress={() => setInviteVisible(false)}>{STR.common.close}</Button></Dialog.Actions>
+        </Dialog>
+        <Dialog visible={Boolean(resource)} dismissable={!saveResource.isPending && !removeResource.isPending} onDismiss={() => setResource(null)}>
+          <Dialog.Title>{resource?.kind === 'channel' ? STR.projects.channelName : STR.projects.boardName}</Dialog.Title>
+          <Dialog.Content>
+            <TextInput mode="outlined" label={resource?.kind === 'channel' ? STR.projects.channelName : STR.projects.boardName} value={name} onChangeText={setName} maxLength={resource?.kind === 'channel' ? 80 : 100} error={Boolean(formError)} />
+            {deleteConfirm ? <Text style={{ marginTop: spacing.md }}>{STR.common.deleteConfirm}</Text> : null}
+            {formError ? <Text style={{ color: theme.colors.error, marginTop: spacing.sm }}>{formError}</Text> : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            {resource?.id && !resource.protected ? <Button textColor={theme.colors.error} loading={removeResource.isPending} disabled={saveResource.isPending} onPress={() => deleteConfirm ? removeResource.mutate() : setDeleteConfirm(true)}>{deleteConfirm ? STR.common.confirm : STR.common.delete}</Button> : null}
+            <Button disabled={saveResource.isPending || removeResource.isPending} onPress={() => setResource(null)}>{STR.cancel}</Button>
+            <Button loading={saveResource.isPending} disabled={!name.trim() || removeResource.isPending} onPress={submitResource}>{STR.save}</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  fill: { flex: 1, paddingTop: spacing.lg },
-  container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  card: { borderRadius: radius.lg },
+  screen: { flex: 1 }, container: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  projectHeader: { padding: spacing.lg, borderRadius: radius.lg, gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  name: { flex: 1, fontWeight: '700', lineHeight: 28 },
-  description: { marginTop: spacing.sm },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md },
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  shortcutWrap: { flexBasis: '47%', flexGrow: 1, borderRadius: radius.lg },
-  shortcut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 64,
-  },
-  shortcutIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  shortcutLabel: { flex: 1, fontWeight: '600' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  sectionTitle: { flex: 1, fontWeight: '600' },
-  noPadding: { padding: 0 },
-  emptyMembers: { padding: spacing.lg },
+  title: { flex: 1, fontWeight: '700' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
+  resourceTitle: { fontWeight: '500' },
 });

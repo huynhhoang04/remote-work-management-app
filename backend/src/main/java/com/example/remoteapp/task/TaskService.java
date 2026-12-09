@@ -61,6 +61,7 @@ public class TaskService {
     private final NotificationService notificationService;
     private final FileService fileService;
     private final AuditService auditService;
+    private final TaskBoardService boardService;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -76,6 +77,7 @@ public class TaskService {
      * @param notificationService     thông báo khi gán task
      * @param fileService             file đính kèm
      * @param auditService            ghi audit log
+     * @param boardService            kiểm tra bảng công việc
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public TaskService(TaskRepository taskRepository, TaskAssigneeRepository taskAssigneeRepository,
@@ -83,7 +85,7 @@ public class TaskService {
                        TaskCommentRepository taskCommentRepository,
                        ProjectPermissionService permissionService, ProjectService projectService,
                        UserService userService, NotificationService notificationService,
-                       FileService fileService, AuditService auditService) {
+                       FileService fileService, AuditService auditService, TaskBoardService boardService) {
         this.taskRepository = taskRepository;
         this.taskAssigneeRepository = taskAssigneeRepository;
         this.taskLabelRepository = taskLabelRepository;
@@ -95,6 +97,7 @@ public class TaskService {
         this.notificationService = notificationService;
         this.fileService = fileService;
         this.auditService = auditService;
+        this.boardService = boardService;
     }
 
     /**
@@ -120,6 +123,17 @@ public class TaskService {
                 .map(task -> toResponse(task, children.getOrDefault(task.getId(), List.of()), data,
                         List.of()))
                 .toList();
+    }
+
+    /**
+     * Task gốc trong một bảng mà người dùng được phép xem.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1
+     */
+    @Transactional
+    public List<TaskResponse> listBoard(UUID boardId, UUID actorId) {
+        var board = boardService.get(boardId, actorId);
+        return list(board.projectId(), actorId).stream()
+                .filter(task -> boardId.equals(task.boardId())).toList();
     }
 
     /**
@@ -193,6 +207,12 @@ public class TaskService {
         TaskStatus status = request.status() == null ? TaskStatus.TODO : request.status();
         Task task = new Task();
         task.setProjectId(request.projectId());
+        UUID boardId = boardService.resolve(request.projectId(), actorId,
+                parent == null ? request.boardId() : parent.getBoardId());
+        if (parent != null && request.boardId() != null && !request.boardId().equals(boardId)) {
+            throw new AppException(ErrorCode.TASK_PARENT_INVALID, "Việc con phải cùng bảng với công việc cha");
+        }
+        task.setBoardId(boardId);
         task.setParentTaskId(parent == null ? null : parent.getId());
         task.setTitle(request.title().trim());
         task.setDescription(request.description());
@@ -235,6 +255,17 @@ public class TaskService {
     public TaskResponse update(UUID taskId, UUID actorId, TaskUpdateRequest request) {
         Task task = requireWritable(taskId, actorId);
         checkVersion(task, request.version());
+        if (request.boardId() != null && !request.boardId().equals(task.getBoardId())) {
+            if (task.getParentTaskId() != null) {
+                throw new AppException(ErrorCode.TASK_PARENT_INVALID, "Chuyển bảng từ công việc cha");
+            }
+            UUID boardId = boardService.resolve(task.getProjectId(), actorId, request.boardId());
+            task.setBoardId(boardId);
+            for (Task child : taskRepository.findByParentTaskId(taskId)) {
+                child.setBoardId(boardId);
+                taskRepository.save(child);
+            }
+        }
 
         if (request.title() != null) {
             if (request.title().isBlank()) {
@@ -394,6 +425,7 @@ public class TaskService {
         }
         Task subtask = new Task();
         subtask.setProjectId(parent.getProjectId());
+        subtask.setBoardId(parent.getBoardId());
         subtask.setParentTaskId(parent.getId());
         subtask.setTitle(request.title().trim());
         subtask.setStatus(TaskStatus.TODO);
@@ -826,7 +858,7 @@ public class TaskService {
                 task.getPosition(), task.getCreatedBy(), task.getCompletedAt(), task.getVersion(),
                 assignees, labels, subtaskResponses, attachments,
                 data.commentCounts().getOrDefault(task.getId(), 0L),
-                task.getCreatedAt(), task.getUpdatedAt());
+                task.getCreatedAt(), task.getUpdatedAt(), task.getBoardId());
     }
 
     /**

@@ -1,6 +1,10 @@
 package com.example.remoteapp.chat;
 
 import com.example.remoteapp.chat.dto.ConversationResponse;
+import com.example.remoteapp.chat.dto.ChannelRequest;
+import com.example.remoteapp.audit.AuditAction;
+import com.example.remoteapp.audit.AuditService;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.ReadReceiptResponse;
@@ -57,6 +61,7 @@ public class ChatService {
     private final UserService userService;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final AuditService auditService;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -76,7 +81,7 @@ public class ChatService {
                        MessageRepository messageRepository, ProjectService projectService,
                        ProjectPermissionService permissionService, UserService userService,
                        NotificationService notificationService,
-                       SimpMessagingTemplate messagingTemplate) {
+                       SimpMessagingTemplate messagingTemplate, AuditService auditService) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
@@ -85,6 +90,7 @@ public class ChatService {
         this.userService = userService;
         this.notificationService = notificationService;
         this.messagingTemplate = messagingTemplate;
+        this.auditService = auditService;
     }
 
     /**
@@ -98,15 +104,12 @@ public class ChatService {
     public List<ConversationResponse> list(UUID actorId) {
         List<ConversationResponse> result = new ArrayList<>();
         for (ProjectResponse project : projectService.listForUser(actorId)) {
-            Conversation conversation = ensureGroupConversation(project.id());
-            ConversationMember member = memberRepository
-                    .findByConversationIdAndUserId(conversation.getId(), actorId).orElse(null);
-            result.add(toConversationResponse(conversation, actorId, project.name(), member));
+            result.addAll(listChannels(project.id(), actorId));
         }
         for (ConversationMember member : memberRepository.findByUserId(actorId)) {
             Conversation conversation = conversationRepository.findById(member.getConversationId())
                     .orElse(null);
-            if (conversation == null || conversation.getType() != ConversationType.DIRECT) {
+            if (conversation == null || conversation.getDeletedAt() != null || conversation.getType() != ConversationType.DIRECT) {
                 continue;
             }
             UUID peerId = peerId(conversation.getId(), actorId);
@@ -117,6 +120,107 @@ public class ChatService {
         }
         result.sort(Comparator.comparing(this::activity).reversed());
         return result;
+    }
+
+    /**
+     * Các kênh dự án hiện tại và kênh mặc định tạo lazy an toàn khi cạnh tranh.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1
+     */
+    @Transactional
+    public List<ConversationResponse> listChannels(UUID projectId, UUID actorId) {
+        permissionService.requireMember(projectId, actorId);
+        ensureGroupConversation(projectId);
+        return conversationRepository.findByProjectIdAndTypeAndDeletedAtIsNullOrderByCreatedAtAsc(
+                projectId, ConversationType.GROUP).stream()
+                .map(conversation -> toConversationResponse(conversation, actorId, conversation.getName(),
+                        memberRepository.findByConversationIdAndUserId(conversation.getId(), actorId).orElse(null)))
+                .toList();
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional(readOnly = true)
+    public ConversationResponse getConversation(UUID conversationId, UUID actorId) {
+        Conversation conversation = findConversation(conversationId);
+        requireReadable(conversation, actorId);
+        UUID peer = conversation.getType() == ConversationType.DIRECT ? peerId(conversationId, actorId) : null;
+        String name = peer == null ? conversation.getName() : userService.namesByIds(Set.of(peer)).getOrDefault(peer, "Chat");
+        return toConversationResponse(conversation, actorId, name,
+                memberRepository.findByConversationIdAndUserId(conversationId, actorId).orElse(null));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional
+    public ConversationResponse createChannel(UUID projectId, UUID actorId, ChannelRequest request) {
+        permissionService.requireRole(projectId, actorId, ProjectRole.ADMIN);
+        ensureGroupConversation(projectId);
+        String name = normalizeChannelName(request.name());
+        validateChannelName(projectId, name);
+        Conversation conversation = new Conversation();
+        conversation.setProjectId(projectId);
+        conversation.setType(ConversationType.GROUP);
+        conversation.setName(name);
+        saveChannel(conversation);
+        auditService.record(actorId, projectId, AuditAction.CHANNEL_CREATED, "CHANNEL", conversation.getId(), "name=" + name);
+        return toConversationResponse(conversation, actorId, name, null);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional
+    public ConversationResponse updateChannel(UUID conversationId, UUID actorId, ChannelRequest request) {
+        Conversation conversation = requireChannelAdmin(conversationId, actorId, request.version());
+        String name = normalizeChannelName(request.name());
+        if (!name.equalsIgnoreCase(conversation.getName())) validateChannelName(conversation.getProjectId(), name);
+        conversation.setName(name);
+        saveChannel(conversation);
+        auditService.record(actorId, conversation.getProjectId(), AuditAction.CHANNEL_UPDATED, "CHANNEL", conversationId, "name=" + name);
+        return toConversationResponse(conversation, actorId, name,
+                memberRepository.findByConversationIdAndUserId(conversationId, actorId).orElse(null));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Transactional
+    public void deleteChannel(UUID conversationId, UUID actorId, Long version) {
+        Conversation conversation = requireChannelAdmin(conversationId, actorId, version);
+        if (conversation.isDefaultChannel()) {
+            throw new AppException(ErrorCode.CHANNEL_DEFAULT_PROTECTED, "Kênh mặc định được giữ cùng dự án");
+        }
+        conversation.setDeletedAt(Instant.now());
+        saveChannel(conversation);
+        auditService.record(actorId, conversation.getProjectId(), AuditAction.CHANNEL_DELETED, "CHANNEL", conversationId, "name=" + conversation.getName());
+    }
+
+    private Conversation requireChannelAdmin(UUID conversationId, UUID actorId, Long version) {
+        Conversation conversation = conversationRepository.findByIdAndDeletedAtIsNull(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy kênh"));
+        if (conversation.getType() != ConversationType.GROUP) {
+            throw new AppException(ErrorCode.CONVERSATION_FORBIDDEN, "Thao tác chỉ dành cho kênh dự án");
+        }
+        permissionService.requireRole(conversation.getProjectId(), actorId, ProjectRole.ADMIN);
+        if (version == null || version != conversation.getVersion()) {
+            throw new AppException(ErrorCode.RESOURCE_VERSION_CONFLICT, "Kênh vừa được cập nhật, vui lòng tải lại");
+        }
+        return conversation;
+    }
+
+    private String normalizeChannelName(String name) {
+        if (name == null || name.isBlank() || name.trim().length() > 80) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Tên kênh phải có từ 1 đến 80 ký tự");
+        }
+        return name.trim();
+    }
+
+    private void validateChannelName(UUID projectId, String name) {
+        if (conversationRepository.existsByProjectIdAndNameIgnoreCaseAndDeletedAtIsNull(projectId, name)) {
+            throw new AppException(ErrorCode.CHANNEL_NAME_EXISTS, "Tên kênh đã được sử dụng");
+        }
+    }
+
+    private void saveChannel(Conversation conversation) {
+        try {
+            conversationRepository.saveAndFlush(conversation);
+        } catch (DataIntegrityViolationException exception) {
+            throw new AppException(ErrorCode.CHANNEL_NAME_EXISTS, "Tên kênh đã được sử dụng");
+        }
     }
 
     /**
@@ -197,7 +301,8 @@ public class ChatService {
      */
     @Transactional
     public MessageResponse send(UUID conversationId, UUID actorId, SendMessageRequest request) {
-        Conversation conversation = findConversation(conversationId);
+        Conversation conversation = conversationRepository.findByIdAndDeletedAtIsNull(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy hội thoại"));
         List<UUID> recipients = requireWritable(conversation, actorId);
 
         if (request.clientMessageId() != null) {
@@ -270,13 +375,9 @@ public class ChatService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1
      */
     private Conversation ensureGroupConversation(UUID projectId) {
+        conversationRepository.initializeDefault(UUID.randomUUID(), projectId);
         return conversationRepository.findByProjectIdAndType(projectId, ConversationType.GROUP)
-                .orElseGet(() -> {
-                    Conversation conversation = new Conversation();
-                    conversation.setProjectId(projectId);
-                    conversation.setType(ConversationType.GROUP);
-                    return conversationRepository.save(conversation);
-                });
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy kênh mặc định"));
     }
 
     /**
@@ -398,6 +499,7 @@ public class ChatService {
      */
     private Conversation findConversation(UUID conversationId) {
         return conversationRepository.findById(conversationId)
+                .filter(conversation -> conversation.getDeletedAt() == null)
                 .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND,
                         "Không tìm thấy hội thoại"));
     }
@@ -453,7 +555,7 @@ public class ChatService {
         return new ConversationResponse(conversation.getId(), conversation.getType().name(),
                 conversation.getProjectId(), name,
                 member == null ? null : member.getLastReadMessageId(), unread, lastMessage,
-                conversation.getCreatedAt());
+                conversation.getCreatedAt(), conversation.getVersion(), conversation.isDefaultChannel());
     }
 
     /**

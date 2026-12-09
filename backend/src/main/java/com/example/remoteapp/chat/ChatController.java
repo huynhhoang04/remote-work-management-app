@@ -1,6 +1,8 @@
 package com.example.remoteapp.chat;
 
 import com.example.remoteapp.chat.dto.ConversationResponse;
+import com.example.remoteapp.chat.dto.ChannelRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.ReadRequest;
@@ -52,6 +54,38 @@ public class ChatController {
     @GetMapping("/conversations")
     public ResponseEntity<List<ConversationResponse>> list() {
         return ResponseEntity.ok(chatService.list(SecurityUtils.currentUserId()));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @GetMapping("/conversations/{id}")
+    public ConversationResponse conversation(@PathVariable UUID id) {
+        return chatService.getConversation(id, SecurityUtils.currentUserId());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @GetMapping("/projects/{projectId}/chat-channels")
+    public List<ConversationResponse> channels(@PathVariable UUID projectId) {
+        return chatService.listChannels(projectId, SecurityUtils.currentUserId());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @PostMapping("/projects/{projectId}/chat-channels")
+    public ResponseEntity<ConversationResponse> createChannel(@PathVariable UUID projectId,
+            @Valid @RequestBody ChannelRequest request) {
+        return ResponseEntity.status(201).body(chatService.createChannel(projectId, SecurityUtils.currentUserId(), request));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @PatchMapping("/conversations/{id}")
+    public ConversationResponse updateChannel(@PathVariable UUID id, @Valid @RequestBody ChannelRequest request) {
+        return chatService.updateChannel(id, SecurityUtils.currentUserId(), request);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @DeleteMapping("/conversations/{id}")
+    public ResponseEntity<Void> deleteChannel(@PathVariable UUID id, @RequestParam Long version) {
+        chatService.deleteChannel(id, SecurityUtils.currentUserId(), version);
+        return ResponseEntity.noContent().build();
     }
 
     /**

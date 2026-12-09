@@ -289,3 +289,6 @@ src/app/(app)/      projects/[id]/{index,kanban,members,stats,labels,settings,au
 Theo bộ tài liệu `../plan-cai-to/`, ứng dụng bổ sung theme tối theo nền Discord và lựa chọn sáng lưu trên thiết bị, app shell với drawer/footer toàn cục và component `MonthCalendar`. Footer dẫn tới Trang chủ, Lịch deadline, Thông báo và Cá nhân. Các route dự án/chat tiếp tục mở qua drawer.
 
 Lịch deadline gọi `/me/deadlines` bằng TanStack Query, chọn ngày để xem task. Lịch cá nhân dùng cùng lưới tháng và đánh dấu các ngày sự kiện đi qua. Trang chủ hiển thị trực tiếp danh sách deadline. Đăng xuất hủy query đang chạy và xóa cache người dùng, preference giao diện giữ trên thiết bị.
+
+
+Trang dự án cải tổ hiển thị danh sách Kênh chat và Bảng công việc. OWNER/ADMIN tạo, đổi tên và xóa qua dialog có xác nhận. Thành viên truy cập từng board bằng `boardId`, task mới mang boardId theo ngữ cảnh. Form sửa task cho đổi bảng trong cùng dự án, checklist con theo bảng cha. Header chat dẫn đến cài đặt kênh với đổi tên/xóa và danh sách thành viên theo dự án.

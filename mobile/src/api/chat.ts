@@ -3,6 +3,21 @@ import { api } from './client';
 
 /** API chat REST — docs/plan-backend/02-danh-sach-api.md §8. */
 export const chatApi = {
+  channels(projectId: string): Promise<ConversationDto[]> {
+    return api.get<ConversationDto[]>(`/projects/${projectId}/chat-channels`).then((response) => response.data);
+  },
+  conversation(id: string): Promise<ConversationDto> {
+    return api.get<ConversationDto>(`/conversations/${id}`).then((response) => response.data);
+  },
+  createChannel(projectId: string, name: string): Promise<ConversationDto> {
+    return api.post<ConversationDto>(`/projects/${projectId}/chat-channels`, { name }).then((response) => response.data);
+  },
+  updateChannel(id: string, name: string, version: number): Promise<ConversationDto> {
+    return api.patch<ConversationDto>(`/conversations/${id}`, { name, version }).then((response) => response.data);
+  },
+  deleteChannel(id: string, version: number): Promise<void> {
+    return api.delete(`/conversations/${id}`, { params: { version } }).then(() => undefined);
+  },
   conversations(): Promise<ConversationDto[]> {
     return api.get<ConversationDto[]>('/conversations').then((response) => response.data);
   },

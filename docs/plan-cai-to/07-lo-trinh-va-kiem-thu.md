@@ -214,3 +214,12 @@ Bruno chạy với backend local và dữ liệu test sau khi contract mới đ�
 Ngày 09/12/2026 đã chạy `./mvnw test` thành công với 86 test, 0 lỗi và 0 skip. Docker khả dụng, các integration test PostgreSQL Testcontainers đã chạy. Mobile `npx tsc --noEmit` thành công và Jest có 11 suite, 56 test đều pass.
 
 Các kết quả này xác nhận baseline source hiện tại. Bộ plan là thay đổi tài liệu. Tính năng mới được nghiệm thu theo từng giai đoạn sau khi code được triển khai.
+
+
+## 10. Tiến độ triển khai ngày 09/12/2026
+
+- P01–P04 đã có bản chạy trên tablet Samsung SM-X110. Đã kiểm tra theme tối/sáng, drawer, footer và lịch tháng. API deadline được xác nhận xuất hiện trên backend deploy, tablet lấy marker từ server.
+- Đã sửa lỗi CI của commit cũ bằng khôi phục `save` phù hợp lifecycle timestamp hiện có. Backend CI và deploy hook của bản deadline đã thành công.
+- P05–P08 đã có backend và UI bản đầu cho nhiều kênh/bảng, quản lý tên/xóa theo vai trò và boardId theo task. Đã bổ sung kiểm quyền SUBSCRIBE/SEND và kiểm quyền outbound theo membership hiện tại.
+- Đợt kênh/bảng đã qua 103 test backend, gồm PostgreSQL, nâng dữ liệu V6 sang V7 và các kiểm tra quyền. Mobile hiện qua TypeScript và 61 test. Kiểm thử thao tác trên server/tablet tiếp tục sau khi bản kênh/bảng deploy.
+- P09 chuyển người có lý do, P10–P11 lịch bận, các phần chat nâng cao, bot, profile/push/email và QA cuối tiếp tục theo các giai đoạn phía trên.

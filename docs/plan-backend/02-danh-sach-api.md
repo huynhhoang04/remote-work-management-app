@@ -90,6 +90,21 @@ JWT chứa `userId`, `email`. Vai trò theo dự án lấy từ bảng `project_
 | `POST /tasks/{id}/attachments` | Member+ | multipart `file` | file DTO |
 | `DELETE /tasks/{id}/attachments/{fid}` | Member+/Uploader | — | `204` |
 
+### Bảng công việc và kênh dự án, bổ sung 09/12/2026
+
+| Method và path | Input | Quyền và response |
+|---|---|---|
+| `GET/POST /projects/{id}/boards` | POST `{name}` | GET mọi thành viên, POST ADMIN+, board DTO |
+| `GET/PATCH/DELETE /boards/{id}` | PATCH `{name,version}`, DELETE `?version=` | GET thành viên, ghi ADMIN+, board DTO hoặc 204 |
+| `GET /boards/{id}/tasks` | — | Thành viên, task DTO[] của bảng |
+| `GET/POST /projects/{id}/chat-channels` | POST `{name}` | GET mọi thành viên, POST ADMIN+, conversation DTO |
+| `GET/PATCH/DELETE /conversations/{id}` | PATCH `{name,version}`, DELETE `?version=` | GET quyền đọc, ghi GROUP ADMIN+, DTO hoặc 204 |
+
+Task request/response có thêm `boardId`. Tạo task thiếu boardId vào bảng mặc định, task con theo bảng cha. PATCH task chuyển board trong cùng project, checklist con theo cùng. Task list cũ theo project tiếp tục lấy qua mọi board.
+
+Board DTO gồm `{id,projectId,name,defaultBoard,position,version}`. Conversation DTO bổ sung `version` và `defaultChannel`. Tên board 1–100, channel 1–80 ký tự, trim và unique không phân biệt hoa/thường trong project còn hoạt động. Xóa mặc định trả 409, board còn task trả 409 `BOARD_NOT_EMPTY`, version cũ trả 409 `RESOURCE_VERSION_CONFLICT`.
+
+
 ## 6. Lịch cá nhân
 
 | Method & Path | Auth | Request (chính) | Response (chính) |

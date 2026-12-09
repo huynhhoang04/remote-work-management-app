@@ -14,6 +14,9 @@ import org.springframework.data.repository.query.Param;
  */
 public interface TaskRepository extends JpaRepository<Task, UUID> {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1 */
+    boolean existsByBoardIdAndDeletedAtIsNull(UUID boardId);
+
     /**
      * Tìm task chưa bị xoá.
      *

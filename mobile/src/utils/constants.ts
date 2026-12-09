@@ -65,6 +65,13 @@ export const STR = {
     inviteCode: 'Mã mời',
     inviteCodeHint: 'Mã mời gồm 12 ký tự (chữ và số)',
     membersTitle: 'Thành viên',
+    addMember: 'Thêm thành viên',
+    createChannel: 'Tạo kênh chat',
+    createBoard: 'Tạo bảng công việc',
+    channelName: 'Tên kênh',
+    boardName: 'Tên bảng',
+    nameRequired: 'Nhập tên hợp lệ',
+    manageResource: 'Cài đặt',
     inviteTitle: 'Link mời',
     inviteHint: 'Chia sẻ mã này để mời thành viên vào dự án',
     createInviteCta: 'Tạo link mời',
@@ -142,6 +149,8 @@ export const STR = {
 
   tasks: {
     title: 'Công việc',
+    mine: 'Việc của tôi',
+    team: 'Cả nhóm',
     board: 'Bảng',
     list: 'Danh sách',
     createTitle: 'Tạo công việc',
@@ -326,6 +335,12 @@ export const STR = {
   },
 
   audit: {
+    BOARD_CREATED: 'Tạo bảng công việc',
+    BOARD_UPDATED: 'Cập nhật bảng công việc',
+    BOARD_DELETED: 'Xóa bảng công việc',
+    CHANNEL_CREATED: 'Tạo kênh chat',
+    CHANNEL_UPDATED: 'Cập nhật kênh chat',
+    CHANNEL_DELETED: 'Xóa kênh chat',
     PROJECT_CREATED: 'Tạo dự án',
     PROJECT_UPDATED: 'Cập nhật dự án',
     PROJECT_DELETED: 'Xoá dự án',
@@ -348,6 +363,8 @@ export const STR = {
     unavailableUser: 'Người dùng không còn khả dụng',
     entity: 'Đối tượng',
     entities: {
+      BOARD: 'Bảng công việc',
+      CHANNEL: 'Kênh chat',
       PROJECT: 'Dự án',
       TASK: 'Công việc',
       MEMBER: 'Thành viên',

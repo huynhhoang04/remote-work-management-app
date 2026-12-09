@@ -1,4 +1,5 @@
 import type {
+  BoardDto,
   CommentDto,
   CreateTaskPayload,
   FileDto,
@@ -13,6 +14,21 @@ import { uploadMultipart, type UploadableFile } from './files';
 
 /** API task/nhãn/checklist/comment/đính kèm — docs/plan-backend/02-danh-sach-api.md §5. */
 export const tasksApi = {
+  boards(projectId: string): Promise<BoardDto[]> {
+    return api.get<BoardDto[]>(`/projects/${projectId}/boards`).then((response) => response.data);
+  },
+  createBoard(projectId: string, name: string): Promise<BoardDto> {
+    return api.post<BoardDto>(`/projects/${projectId}/boards`, { name }).then((response) => response.data);
+  },
+  updateBoard(boardId: string, name: string, version: number): Promise<BoardDto> {
+    return api.patch<BoardDto>(`/boards/${boardId}`, { name, version }).then((response) => response.data);
+  },
+  deleteBoard(boardId: string, version: number): Promise<void> {
+    return api.delete(`/boards/${boardId}`, { params: { version } }).then(() => undefined);
+  },
+  boardTasks(boardId: string): Promise<TaskDto[]> {
+    return api.get<TaskDto[]>(`/boards/${boardId}/tasks`).then((response) => response.data);
+  },
   list(projectId: string): Promise<TaskDto[]> {
     return api.get<TaskDto[]>(`/projects/${projectId}/tasks`).then((response) => response.data);
   },

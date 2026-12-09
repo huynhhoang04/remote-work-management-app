@@ -10,6 +10,7 @@ function invalidateTaskSideEffects(
   const jobs: Promise<unknown>[] = [
     queryClient.invalidateQueries({ queryKey: ['tasks'] }),
     queryClient.invalidateQueries({ queryKey: ['today'] }),
+    queryClient.invalidateQueries({ queryKey: ['deadlines'] }),
   ];
   if (projectId) {
     jobs.push(queryClient.invalidateQueries({ queryKey: ['projectStats', projectId] }));
@@ -17,10 +18,14 @@ function invalidateTaskSideEffects(
   return Promise.all(jobs);
 }
 
-export function useProjectTasks(projectId: string) {
+export function useBoards(projectId: string) {
+  return useQuery({ queryKey: ['boards', projectId], queryFn: () => tasksApi.boards(projectId), enabled: Boolean(projectId) });
+}
+
+export function useProjectTasks(projectId: string, boardId?: string) {
   return useQuery({
-    queryKey: ['tasks', projectId],
-    queryFn: () => tasksApi.list(projectId),
+    queryKey: boardId ? ['tasks', projectId, boardId] : ['tasks', projectId],
+    queryFn: () => boardId ? tasksApi.boardTasks(boardId) : tasksApi.list(projectId),
     enabled: Boolean(projectId),
   });
 }

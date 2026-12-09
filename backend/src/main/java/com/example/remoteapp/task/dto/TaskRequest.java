@@ -24,6 +24,7 @@ import java.util.UUID;
  * @param parentTaskId task cha (checklist/subtask)
  * @param position    vị trí Kanban (mặc định cuối cột)
  * @param version     phiên bản client đang giữ (tuỳ chọn)
+ * @param boardId bảng công việc trong dự án
  * @reference docs/plan-backend/02-danh-sach-api.md §5
  */
 public record TaskRequest(
@@ -45,5 +46,5 @@ public record TaskRequest(
         List<UUID> assigneeIds,
         UUID parentTaskId,
         Double position,
-        Long version) {
+        Long version, UUID boardId) {
 }

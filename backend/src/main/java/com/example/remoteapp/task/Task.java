@@ -29,6 +29,10 @@ public class Task extends BaseEntity {
     @Column(name = "project_id", nullable = false)
     private UUID projectId;
 
+    /** Bảng công việc chứa task. */
+    @Column(name = "board_id", nullable = false)
+    private UUID boardId;
+
     /** Task cha (checklist/subtask); null nếu là task gốc. */
     @Column(name = "parent_task_id")
     private UUID parentTaskId;

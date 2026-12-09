@@ -28,6 +28,7 @@ import java.util.UUID;
  * @param commentCount số bình luận
  * @param createdAt   thời điểm tạo
  * @param updatedAt   thời điểm cập nhật
+ * @param boardId bảng công việc trong dự án
  * @reference docs/plan-backend/02-danh-sach-api.md §5
  */
 public record TaskResponse(UUID id, UUID projectId, UUID parentTaskId, String title, String description,
@@ -35,7 +36,7 @@ public record TaskResponse(UUID id, UUID projectId, UUID parentTaskId, String ti
                            double position, UUID createdBy, Instant completedAt, long version,
                            List<AssigneeResponse> assignees, List<LabelResponse> labels,
                            List<SubtaskResponse> subtasks, List<FileResponse> attachments,
-                           long commentCount, Instant createdAt, Instant updatedAt) {
+                           long commentCount, Instant createdAt, Instant updatedAt, UUID boardId) {
 
     /**
      * Người được gán task.

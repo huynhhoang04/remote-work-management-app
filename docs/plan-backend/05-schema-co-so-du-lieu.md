@@ -583,3 +583,14 @@ pg_dump -h localhost -U remoteapp -d remoteapp --schema-only > /tmp/schema.sql
 ```
 
 Hoặc xem migration gốc: `backend/src/main/resources/db/migration/V1`–`V6` (nguồn sự thật).
+
+
+## Bổ sung V7 ngày 09/12/2026
+
+`V7__project_channels_and_task_boards.sql` tạo `task_boards` với id/project_id/name/position/is_default/version/deleted_at và timestamps. Unique `(id,project_id)` làm đích composite FK, unique default active theo project và unique `(project_id,lower(name))` active. Tất cả project có bảng mặc định “Công việc chung”.
+
+`tasks.board_id` NOT NULL được backfill qua project, composite FK `(board_id,project_id)` trỏ `task_boards`, có index `(board_id,status,position)`. Task cha/con cũ có cùng bảng mặc định.
+
+`conversations` bổ sung name varchar(80), is_default boolean, version bigint và deleted_at. GROUP cũ đặt name “chung” và is_default=true. Unique một GROUP/project được thay bằng unique default active và unique tên GROUP active theo project. Constraint GROUP yêu cầu project và name. DIRECT giữ direct_key và id cũ.
+
+Integration test `ProjectChannelMigrationTest` nâng DB từ V6 với task cha/con, hội thoại/tin nhắn và read cursor trước khi kiểm tra dữ liệu sau migration.

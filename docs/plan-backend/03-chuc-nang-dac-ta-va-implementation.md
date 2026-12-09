@@ -118,6 +118,10 @@
 - `TaskService.create/update/delete`; validation service-level cho start/deadline.
 - `PATCH /tasks/{id}/position {status, position}`: `position` kiểu `double`, kéo thả = set giá trị giữa 2 task kề (hoặc `max+1000`) — client gửi giá trị mới.
 
+**Bảng công việc, cập nhật 09/12/2026**
+
+Mỗi project có nhiều `TaskBoard`, một bảng mặc định “Công việc chung”. OWNER/ADMIN quản lý bảng, MEMBER ghi task, VIEWER đọc. Task có boardId cùng project, bảng bổ sung chỉ xóa khi không còn task active. Khi chuyển task gốc sang bảng cùng project, checklist con theo cùng bảng. Migration V7 backfill task cũ và giữ id/dữ liệu cũ.
+
 ### C2. Gán task (B05) + thông báo khi gán (E04 — bản tối giản)
 
 **Đặc tả**
@@ -218,13 +222,13 @@
 ### F1. Hội thoại
 
 **Đặc tả**
-- `GROUP`: 1 kênh/1 dự án, tạo **lazy** ở lần truy cập đầu; thành viên = thành viên dự án (lấy realtime từ `project_members`, không cần đồng bộ bảng thành viên chat).
+- `GROUP`: nhiều kênh mỗi dự án. Kênh mặc định “chung” tạo lazy, unique default theo project. Membership lấy hiện tại từ dự án. OWNER/ADMIN tạo/đổi tên/xóa kênh bổ sung, xóa mềm và giữ lịch sử trong DB.
 - `DIRECT`: 1-1 theo cặp user, **idempotent** (gọi lại vẫn trả cùng 1 hội thoại).
 - Mỗi hội thoại có `last_read_message_id` theo từng thành viên → **unreadCount** = số tin sau mốc đó (trừ tin của mình).
 
 **Implementation**
 - `conversations(project_id, type, direct_key)` + `conversation_members(last_read_message_id)`.
-- `ChatService.ensureGroupConversation(projectId)` + `UNIQUE(project_id) WHERE type='GROUP'` chống tạo trùng.
+- `ChatService.ensureGroupConversation(projectId)` dùng insert-on-conflict theo unique default active. Mỗi kênh có tên và version, tên active unique theo project. List hội thoại trả mọi kênh active.
 - `ChatService.createDirect(actorId, targetUserId)`: `direct_key = minId + "_" + maxId`, UNIQUE — tránh tạo trùng.
 - GROUP: đọc = `requireMember`, gửi = `requireRole(MEMBER)` (VIEWER không gửi được). DIRECT: kiểm `conversation_members` → `CONVERSATION_FORBIDDEN`.
 
@@ -242,7 +246,7 @@
   2. Nếu `clientMessageId` đã tồn tại → trả message cũ (idempotent).
   3. Lưu `messages` → broadcast `/topic/conversations.{id}` qua `SimpMessagingTemplate`.
   4. `NotificationService.notify(MESSAGE)` + FCM cho mọi thành viên **trừ người gửi** (không kiểm tra online — đơn giản, có thể tối ưu sau).
-- `WebSocketConfig`: broker in-memory, endpoint `/ws` với `HandshakeInterceptor` kiểm tra JWT (query param `?token=` cho client không set được header).
+- `WebSocketConfig` kiểm quyền SUBSCRIBE theo membership hiện tại và giới hạn SEND vào controller. Outbound frame topic kiểm lại quyền trước khi gửi để user đã bị gỡ hoặc kênh đã xóa ngừng nhận dữ liệu. Broker in-memory, endpoint `/ws` với `HandshakeInterceptor` kiểm tra JWT (query param `?token=` cho client không set được header).
 - **Read receipt:** `/app/conversations.read` hoặc `PATCH /conversations/{id}/read` → cập nhật `last_read_message_id` → broadcast `ReadReceiptDto` lên topic.
 
 ---

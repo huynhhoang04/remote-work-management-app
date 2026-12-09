@@ -47,6 +47,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TaskServiceTest {
 
     @Mock private TaskRepository taskRepository;
+    @Mock private TaskBoardService boardService;
     @Mock private TaskAssigneeRepository taskAssigneeRepository;
     @Mock private TaskLabelRepository taskLabelRepository;
     @Mock private LabelRepository labelRepository;
@@ -69,7 +70,7 @@ class TaskServiceTest {
                 new ProjectPermissionService(projectRepository, projectMemberRepository);
         taskService = new TaskService(taskRepository, taskAssigneeRepository, taskLabelRepository,
                 labelRepository, taskCommentRepository, permissionService, projectService,
-                userService, notificationService, fileService, auditService);
+                userService, notificationService, fileService, auditService, boardService);
         ownerId = UUID.randomUUID();
         project = new Project();
         project.setId(UUID.randomUUID());
@@ -107,7 +108,7 @@ class TaskServiceTest {
         givenMember(ownerId, ProjectRole.OWNER);
         TaskRequest request = new TaskRequest(project.getId(), "Task", null, null, null,
                 Instant.parse("2026-11-02T00:00:00Z"), Instant.parse("2026-11-01T00:00:00Z"),
-                null, null, null, null, null);
+                null, null, null, null, null, null);
 
         assertThatThrownBy(() -> taskService.create(ownerId, request))
                 .isInstanceOfSatisfying(AppException.class,
@@ -124,7 +125,7 @@ class TaskServiceTest {
         parent.setParentTaskId(UUID.randomUUID());
         when(taskRepository.findByIdAndDeletedAtIsNull(parentId)).thenReturn(Optional.of(parent));
         TaskRequest request = new TaskRequest(project.getId(), "Con", null, null, null, null, null,
-                null, null, parentId, null, null);
+                null, null, parentId, null, null, null);
 
         assertThatThrownBy(() -> taskService.create(ownerId, request))
                 .isInstanceOfSatisfying(AppException.class,
@@ -139,7 +140,7 @@ class TaskServiceTest {
                 new ProjectMemberResponse(ownerId, "Owner", "owner@example.com", "OWNER",
                         Instant.now())));
         TaskRequest request = new TaskRequest(project.getId(), "Task", null, null, null, null, null,
-                null, List.of(UUID.randomUUID()), null, null, null);
+                null, List.of(UUID.randomUUID()), null, null, null, null);
 
         assertThatThrownBy(() -> taskService.create(ownerId, request))
                 .isInstanceOfSatisfying(AppException.class,
@@ -156,7 +157,7 @@ class TaskServiceTest {
         when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
 
         assertThatThrownBy(() -> taskService.update(taskId, ownerId,
-                new TaskUpdateRequest("Moi", null, null, null, null, null, null, null, null, 2L)))
+                new TaskUpdateRequest("Moi", null, null, null, null, null, null, null, null, 2L, null)))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_VERSION_CONFLICT));
         verify(taskRepository, never()).save(task);

@@ -9,6 +9,7 @@ import { normalizeError } from '@/api/errors';
 import { useConversations } from '@/features/chat/hooks';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks';
 import { useProjects } from '@/features/projects/hooks';
+import { useBoards } from '@/features/tasks/hooks';
 import { AppNavigationContext } from '@/store/navigation';
 import { useSession } from '@/store/session';
 import type { AppTheme } from '@/theme/paperTheme';
@@ -47,9 +48,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const openDrawer = useCallback(() => {
     Keyboard.dismiss();
     const projectId = pathname.match(/^\/projects\/([^/]+)/)?.[1];
-    setSelectedProject(projectId ?? null);
+    const conversationId = pathname.match(/^\/chat\/([^/]+)/)?.[1];
+    setSelectedProject(projectId ?? conversations.data?.find((item) => item.id === conversationId)?.projectId ?? null);
     setVisible(true);
-  }, [pathname]);
+  }, [pathname, conversations.data]);
   const closeDrawer = useCallback(() => setVisible(false), []);
   const navigation = useMemo(() => ({ openDrawer }), [openDrawer]);
   const edgeGesture = Gesture.Pan()
@@ -66,6 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .sort((a, b) => (b.lastMessage?.createdAt ?? b.createdAt).localeCompare(a.lastMessage?.createdAt ?? a.createdAt) || a.id.localeCompare(b.id))
     .slice(0, 3);
   const activeProject = projects.data?.find((item) => item.id === selectedProject);
+  const boards = useBoards(visible ? activeProject?.id ?? '' : '');
   const groupChannels = conversations.data?.filter((item) => item.type === 'GROUP' && item.projectId === activeProject?.id) ?? [];
   const directChats = conversations.data?.filter((item) => item.type === 'DIRECT') ?? [];
 
@@ -126,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               <Text style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>{STR.navigation.channels}</Text>
                               {groupChannels.map((item) => <DrawerRow key={item.id} icon="pound" label={item.name} onPress={() => navigate(`/chat/${item.id}`)} />)}
                               <Text style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>{STR.navigation.boards}</Text>
-                              <DrawerRow icon="view-column-outline" label={STR.projectsExtra.tasksShortcut} onPress={() => navigate(`/projects/${activeProject.id}/kanban`)} />
+                              {boards.isPending ? <StateView status="loading" /> : boards.isError ? <StateView status="error" errorText={normalizeError(boards.error).message} onRetry={() => boards.refetch()} /> : boards.data?.map((board) => <DrawerRow key={board.id} icon="view-column-outline" label={board.name} onPress={() => navigate(`/projects/${activeProject.id}/kanban?boardId=${board.id}`)} />)}
                               <DrawerRow icon="account-group-outline" label={STR.projects.membersTitle} onPress={() => navigate(`/projects/${activeProject.id}/members`)} />
                             </>
                           ) : (

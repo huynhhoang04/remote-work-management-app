@@ -18,5 +18,5 @@ import java.util.UUID;
  */
 public record ConversationResponse(UUID id, String type, UUID projectId, String name,
                                    UUID lastReadMessageId, long unreadCount,
-                                   MessageResponse lastMessage, Instant createdAt) {
+                                   MessageResponse lastMessage, Instant createdAt, long version, boolean defaultChannel) {
 }

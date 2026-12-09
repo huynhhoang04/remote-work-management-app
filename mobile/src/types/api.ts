@@ -26,6 +26,15 @@ export interface ProjectDto {
   createdAt: string;
 }
 
+export interface BoardDto {
+  id: string;
+  projectId: string;
+  name: string;
+  defaultBoard: boolean;
+  position: number;
+  version: number;
+}
+
 export interface MemberDto {
   userId: string;
   fullName: string;
@@ -93,6 +102,7 @@ export interface FileDto {
 }
 
 export interface TaskDto {
+  boardId?: string;
   id: string;
   projectId: string;
   parentTaskId?: string | null;
@@ -126,6 +136,7 @@ export interface CommentDto {
 }
 
 export interface CreateTaskPayload {
+  boardId?: string;
   projectId: string;
   title: string;
   description?: string;
@@ -264,6 +275,8 @@ export interface MessageDto {
 }
 
 export interface ConversationDto {
+  version?: number;
+  defaultChannel?: boolean;
   id: string;
   type: ConversationType;
   projectId?: string | null;

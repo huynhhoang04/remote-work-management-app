@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -210,7 +210,7 @@ export default function ChatRoomScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <Stack.Screen options={{ title: conversation?.name ?? STR.chat.title }} />
+      <Stack.Screen options={{ title: conversation?.name ?? STR.chat.title, headerRight: () => <IconButton icon="cog-outline" accessibilityLabel={STR.projects.manageResource} onPress={() => router.push(`/chat/${id}/settings`)} /> }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}

@@ -32,3 +32,8 @@ export const labelSchema = z.object({
 export type ProjectForm = z.infer<typeof projectSchema>;
 export type JoinProjectForm = z.infer<typeof joinProjectSchema>;
 export type LabelForm = z.infer<typeof labelSchema>;
+
+
+/** Tên kênh và bảng khớp giới hạn backend. */
+export const channelNameSchema = z.string().trim().min(1).max(80);
+export const boardNameSchema = z.string().trim().min(1).max(100);

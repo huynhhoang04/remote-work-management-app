@@ -79,6 +79,58 @@ class FeatureIntegrationTest {
     @Autowired private ChatWsController chatWsController;
     @Autowired @Qualifier("brokerChannel") private AbstractSubscribableChannel brokerChannel;
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1, §F1 */
+    @Test
+    void projectBoardsAndChannels_keepDefaultAndSeparateTasks() throws Exception {
+        String email = "boards-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "Board Owner");
+        String token = login(email, "password-123").get("accessToken").asText();
+        String projectId = createProject(token, "Board project");
+        JsonNode defaults = objectMapper.readTree(mockMvc.perform(get("/api/v1/projects/" + projectId + "/boards")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getContentAsString());
+        JsonNode board = objectMapper.readTree(mockMvc.perform(post("/api/v1/projects/" + projectId + "/boards")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Mobile\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String boardId = board.get("id").asText();
+        JsonNode task = objectMapper.readTree(mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"projectId\":\"" + projectId + "\",\"boardId\":\"" + boardId + "\",\"title\":\"Mobile task\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.boardId").value(boardId))
+                .andReturn().getResponse().getContentAsString());
+        mockMvc.perform(get("/api/v1/boards/" + defaults.get(0).get("id").asText() + "/tasks")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/boards/" + boardId + "/tasks")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(delete("/api/v1/boards/" + boardId).param("version", "0")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_EMPTY"));
+        mockMvc.perform(patch("/api/v1/tasks/" + task.get("id").asText())
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"boardId\":\"" + defaults.get(0).get("id").asText() + "\",\"version\":" + task.get("version") + "}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/boards/" + boardId).param("version", "0")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+        JsonNode channel = objectMapper.readTree(mockMvc.perform(post("/api/v1/projects/" + projectId + "/chat-channels")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"daily\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        mockMvc.perform(get("/api/v1/projects/" + projectId + "/chat-channels")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/chat-channels")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"DAILY\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHANNEL_NAME_EXISTS"));
+        mockMvc.perform(delete("/api/v1/conversations/" + channel.get("id").asText()).param("version", "0")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/conversations/" + channel.get("id").asText() + "/messages")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNotFound());
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D2 */
     @Test
     void personalDeadlines_respectsWindowCompletionAndProjectDeletion() throws Exception {

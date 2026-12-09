@@ -127,3 +127,13 @@ export function removeMessageFromCache(
     };
   });
 }
+
+
+/** Kênh dự án và hội thoại đơn dùng chung với deep-link/cài đặt. */
+export function useChannels(projectId: string) {
+  return useQuery({ queryKey: ['channels', projectId], queryFn: () => chatApi.channels(projectId), enabled: Boolean(projectId) });
+}
+
+export function useConversation(id: string) {
+  return useQuery({ queryKey: ['conversation', id], queryFn: () => chatApi.conversation(id), enabled: Boolean(id) });
+}

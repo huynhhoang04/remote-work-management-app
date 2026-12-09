@@ -7,7 +7,7 @@ import { ChoiceRow } from '../../components/ChoiceRow';
 import { ControlledField } from '../../components/ControlledField';
 import { DateTimeField } from '../../components/DateTimeField';
 import { MultiSelectDialog } from '../../components/MultiSelectDialog';
-import { useLabels } from '../../features/tasks/hooks';
+import { useBoards, useLabels } from '../../features/tasks/hooks';
 import { useMembers } from '../../features/projects/hooks';
 import { radius, spacing } from '../../theme/tokens';
 import type { CreateTaskPayload, TaskDto, TaskPriority, TaskStatus } from '../../types/api';
@@ -30,6 +30,7 @@ export interface TaskFormValues {
 
 interface Props {
   projectId: string;
+  boardId?: string;
   initial?: TaskDto;
   submitting?: boolean;
   readOnly?: boolean;
@@ -48,10 +49,12 @@ const PRIORITY_OPTIONS: { value: TaskPriority; label: string }[] = (
  * Form tạo/sửa task — validate khớp TaskRequest backend.
  * @reference docs/plan-app/02-phase-2.md §5.4
  */
-export function TaskForm({ projectId, initial, submitting = false, readOnly = false, onSubmit }: Props) {
+export function TaskForm({ projectId, boardId, initial, submitting = false, readOnly = false, onSubmit }: Props) {
   const theme = useTheme();
   const members = useMembers(projectId);
   const labels = useLabels(projectId);
+  const boards = useBoards(projectId);
+  const [selectedBoard, setSelectedBoard] = useState(initial?.boardId ?? boardId ?? '');
 
   const form = useForm<{ title: string; description: string }>({
     resolver: zodResolver(taskTextSchema),
@@ -75,6 +78,7 @@ export function TaskForm({ projectId, initial, submitting = false, readOnly = fa
 
   useEffect(() => {
     form.reset({ title: initial?.title ?? '', description: initial?.description ?? '' });
+    setSelectedBoard(initial?.boardId ?? boardId ?? '');
     setStatus(initial?.status ?? 'TODO');
     setPriority(initial?.priority ?? 'MEDIUM');
     setHasStart(Boolean(initial?.startDate));
@@ -83,7 +87,7 @@ export function TaskForm({ projectId, initial, submitting = false, readOnly = fa
     setDeadline(toDate(initial?.deadline));
     setAssigneeIds(initial?.assignees.map((item) => item.userId) ?? []);
     setLabelIds(initial?.labels.map((item) => item.id) ?? []);
-  }, [initial, form]);
+  }, [initial, form, boardId]);
 
   const memberOptions = useMemo(
     () => (members.data ?? []).map((member) => ({ id: member.userId, label: member.fullName, description: member.email })),
@@ -104,6 +108,7 @@ export function TaskForm({ projectId, initial, submitting = false, readOnly = fa
 
     const payload: CreateTaskPayload = {
       projectId,
+      boardId: selectedBoard || undefined,
       title: values.title.trim(),
       description: values.description.trim() || undefined,
       status,
@@ -140,6 +145,7 @@ export function TaskForm({ projectId, initial, submitting = false, readOnly = fa
         disabled={readOnly}
       />
 
+      {(boards.data?.length ?? 0) > 1 ? <ChoiceRow label={STR.navigation.boards} value={selectedBoard || boards.data?.find((board) => board.defaultBoard)?.id || ''} options={boards.data!.map((board) => ({ value: board.id, label: board.name }))} onChange={setSelectedBoard} /> : null}
       <Divider style={styles.divider} />
 
       <ChoiceRow label={STR.tasks.status} value={status} options={STATUS_OPTIONS} onChange={setStatus} />

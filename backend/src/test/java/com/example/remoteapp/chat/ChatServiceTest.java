@@ -7,11 +7,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.remoteapp.chat.dto.ConversationResponse;
+import com.example.remoteapp.audit.AuditService;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
+import com.example.remoteapp.chat.dto.ChannelRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.SendMessageRequest;
 import com.example.remoteapp.common.AppException;
@@ -53,6 +56,7 @@ class ChatServiceTest {
     @Mock private UserService userService;
     @Mock private NotificationService notificationService;
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private AuditService auditService;
 
     private ChatService chatService;
     private UUID actorId;
@@ -62,7 +66,7 @@ class ChatServiceTest {
     void setUp() {
         chatService = new ChatService(conversationRepository, memberRepository, messageRepository,
                 projectService, permissionService, userService, notificationService,
-                messagingTemplate);
+                messagingTemplate, auditService);
         actorId = UUID.randomUUID();
         otherId = UUID.randomUUID();
     }
@@ -73,6 +77,41 @@ class ChatServiceTest {
         conversation.setType(type);
         conversation.setProjectId(projectId);
         return conversation;
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Test
+    void createChannel_requiresAdminBeforePersisting() {
+        UUID projectId = UUID.randomUUID();
+        doThrow(new AppException(ErrorCode.PROJECT_FORBIDDEN, "Thiếu quyền"))
+                .when(permissionService).requireRole(projectId, actorId, ProjectRole.ADMIN);
+        assertThatThrownBy(() -> chatService.createChannel(projectId, actorId, new ChannelRequest("daily", null)))
+                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.PROJECT_FORBIDDEN));
+        verify(conversationRepository, never()).saveAndFlush(any());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Test
+    void deleteChannel_protectsDefault() {
+        UUID id = UUID.randomUUID();
+        Conversation channel = conversation(ConversationType.GROUP, id, UUID.randomUUID());
+        channel.setDefaultChannel(true);
+        when(conversationRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(channel));
+        assertThatThrownBy(() -> chatService.deleteChannel(id, actorId, 0L))
+                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_DEFAULT_PROTECTED));
+        verify(conversationRepository, never()).saveAndFlush(any());
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
+    @Test
+    void renameChannel_rejectsStaleVersion() {
+        UUID id = UUID.randomUUID();
+        Conversation channel = conversation(ConversationType.GROUP, id, UUID.randomUUID());
+        channel.setVersion(2);
+        when(conversationRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(channel));
+        assertThatThrownBy(() -> chatService.updateChannel(id, actorId, new ChannelRequest("new", 1L)))
+                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_VERSION_CONFLICT));
+        verify(conversationRepository, never()).saveAndFlush(any());
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
@@ -115,7 +154,7 @@ class ChatServiceTest {
         existing.setSenderId(actorId);
         existing.setContent("hello");
         existing.setClientMessageId(clientMessageId);
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
         when(memberRepository.existsByConversationIdAndUserId(conversationId, actorId))
                 .thenReturn(true);
         when(messageRepository.findByConversationIdAndClientMessageId(conversationId,
@@ -135,7 +174,7 @@ class ChatServiceTest {
         UUID conversationId = UUID.randomUUID();
         UUID projectId = UUID.randomUUID();
         Conversation conversation = conversation(ConversationType.GROUP, conversationId, projectId);
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
         when(permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER))
                 .thenReturn(new ProjectMember());
         when(projectService.listMembers(projectId, actorId)).thenReturn(List.of(
@@ -168,7 +207,7 @@ class ChatServiceTest {
         UUID conversationId = UUID.randomUUID();
         UUID projectId = UUID.randomUUID();
         Conversation conversation = conversation(ConversationType.GROUP, conversationId, projectId);
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
         when(permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER))
                 .thenThrow(new AppException(ErrorCode.PROJECT_FORBIDDEN));
 
@@ -184,7 +223,7 @@ class ChatServiceTest {
     void send_rejectsNonMemberOfDirectConversation() {
         UUID conversationId = UUID.randomUUID();
         Conversation conversation = conversation(ConversationType.DIRECT, conversationId, null);
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
         when(memberRepository.existsByConversationIdAndUserId(conversationId, actorId))
                 .thenReturn(false);
 

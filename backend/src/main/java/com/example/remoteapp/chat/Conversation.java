@@ -6,6 +6,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
@@ -30,6 +32,17 @@ public class Conversation extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private ConversationType type;
+
+    /** Tên kênh dự án, DIRECT dùng tên người kia. */
+    @Column(length = 80)
+    private String name;
+    @Column(name = "is_default", nullable = false)
+    private boolean defaultChannel;
+    @Version
+    @Column(nullable = false)
+    private long version;
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     /** Khoá cặp user đã sắp xếp cho chat 1-1 (idempotent). */
     @Column(name = "direct_key", length = 80)

@@ -18,7 +18,7 @@ import { STR } from '@/utils/constants';
  * @reference docs/plan-app/02-phase-2.md §5.4
  */
 export default function CreateTaskScreen() {
-  const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+  const { projectId, boardId } = useLocalSearchParams<{ projectId?: string; boardId?: string }>();
   const theme = useTheme();
   const { show } = useSnackbar();
   const project = useProject(projectId ?? '');
@@ -49,7 +49,7 @@ export default function CreateTaskScreen() {
         <StateView status="empty" icon="lock-outline" emptyText={STR.common.permissionDenied} />
       ) : (
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <TaskForm projectId={projectId} submitting={createTask.isPending} onSubmit={onSubmit} />
+          <TaskForm projectId={projectId} boardId={boardId} submitting={createTask.isPending} onSubmit={onSubmit} />
         </ScrollView>
       )}
     </View>

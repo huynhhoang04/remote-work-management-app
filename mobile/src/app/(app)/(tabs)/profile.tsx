@@ -10,6 +10,7 @@ import { authImageSource } from '@/api/files';
 import { AppButton } from '@/components/AppButton';
 import { ControlledField } from '@/components/ControlledField';
 import { useSnackbar } from '@/components/SnackbarProvider';
+import { StateView } from '@/components/StateView';
 import { SkeletonList } from '@/components/SkeletonList';
 import { TabHeader } from '@/components/TabHeader';
 import { useChangePassword, useLogout } from '@/features/auth/hooks';
@@ -121,6 +122,10 @@ export default function ProfileScreen() {
         <SkeletonList count={2} />
       </View>
     );
+  }
+
+  if (me.isError) {
+    return <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>{header}<StateView status="error" errorText={normalizeError(me.error).message} onRetry={() => me.refetch()} /></View>;
   }
 
   const avatarColor = colorFromString(me.data?.fullName);

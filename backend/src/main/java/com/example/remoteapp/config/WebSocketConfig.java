@@ -1,6 +1,12 @@
 package com.example.remoteapp.config;
 
 import com.example.remoteapp.chat.ws.JwtHandshakeInterceptor;
+import com.example.remoteapp.chat.ConversationAccessService;
+import com.example.remoteapp.chat.ws.ConversationSocketInterceptor;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import com.example.remoteapp.chat.ws.StompPrincipalHandshakeHandler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -22,6 +28,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
+    private final ConversationAccessService conversationAccessService;
+    private final Map<String, UUID> sessionUsers = new ConcurrentHashMap<>();
 
     /**
      * Khởi tạo cấu hình (constructor injection tường minh).
@@ -29,8 +37,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      * @param jwtHandshakeInterceptor interceptor xác thực JWT khi handshake
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
-    public WebSocketConfig(JwtHandshakeInterceptor jwtHandshakeInterceptor) {
+    public WebSocketConfig(JwtHandshakeInterceptor jwtHandshakeInterceptor, ConversationAccessService conversationAccessService) {
         this.jwtHandshakeInterceptor = jwtHandshakeInterceptor;
+        this.conversationAccessService = conversationAccessService;
     }
 
     /**
@@ -59,4 +68,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.setApplicationDestinationPrefixes("/app");
         registry.setUserDestinationPrefix("/user");
     }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(new ConversationSocketInterceptor(conversationAccessService, sessionUsers, true));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(new ConversationSocketInterceptor(conversationAccessService, sessionUsers, false));
+    }
+
 }
