@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Dialog, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 import { z } from 'zod';
 import { projectsApi } from '@/api/projects';
 import { normalizeError } from '@/api/errors';
@@ -45,7 +45,7 @@ export function ProjectInviteDialog({ projectId, onDismiss }: { projectId: strin
         <AppButton label={STR.projects.revokeInviteCta} variant="text" disabled={revoke.isPending} onPress={() => revoke.mutate(item.id, { onError: (err) => show(normalizeError(err).message) })} /></View>
     </View>;
   }
-  return <Dialog visible onDismiss={onDismiss} style={{ maxHeight: '85%', maxWidth: layout.contentMaxWidth, width: '92%', alignSelf: 'center' }}>
+  return <Portal><Dialog visible onDismiss={onDismiss} style={{ maxHeight: '85%', maxWidth: layout.contentMaxWidth, width: '92%', alignSelf: 'center' }}>
     <Dialog.Title>{STR.projects.addMember}</Dialog.Title>
     <Dialog.ScrollArea><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: spacing.lg, gap: spacing.md }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}><Button mode={mode === 'code' ? 'contained-tonal' : 'text'} onPress={() => setMode('code')}>{STR.emailInvite.code}</Button><Button mode={mode === 'email' ? 'contained-tonal' : 'text'} onPress={() => setMode('email')}>{STR.emailInvite.email}</Button></View>
@@ -60,5 +60,5 @@ export function ProjectInviteDialog({ projectId, onDismiss }: { projectId: strin
           {emailItems.length ? emailItems.map(row) : <Text>{STR.emailInvite.empty}</Text>}
         </>}
     </ScrollView></Dialog.ScrollArea><Dialog.Actions><Button onPress={onDismiss}>{STR.common.close}</Button></Dialog.Actions>
-  </Dialog>;
+  </Dialog></Portal>;
 }

@@ -256,3 +256,12 @@ Các kết quả này xác nhận baseline source hiện tại. Bộ plan là th
 - G7: đang kiểm trên SM-X110; máy đang Doze/màn khóa nên đã nhờ mở màn hình, công việc build/test tiếp tục.
 
 G6 chốt trước push: `./mvnw test` **143/143**, Docker không skip; `npx tsc --noEmit && npm test` **75/75, 18 suites**. YAML 27 request QA parse thành công.
+
+
+### G7 — Kết quả QA đang chốt, 10/12/2026
+
+- `MigrationUpgradeTest`: PostgreSQL 16 được migrate đến V6, nạp users/projects/task cha-con/assignee/chat/read cursor/file/avatar/lịch/mã mời rồi nâng đến V13 và migrate/validate lần nữa. Dữ liệu và quan hệ cũ giữ nguyên, default board/channel backfill đúng, lịch cũ blocksAssignment=false. Backend **144/144 xanh, không skip**.
+- Mobile **79/79, 19 suites xanh** cùng typecheck. Test mới bắt lệch cột calendar và mất context của invite Portal. QA release phát hiện và sửa thêm status bar đổi theme, StateView overflow/FAB chồng ở 320dp chữ 200%.
+- G6 `2685775`: Backend CI 48473192090 và Mobile CI 48473192048 xanh. OpenAPI Render có profile/push/email routes; smoke tài khoản QA riêng đã kiểm PATCH giữ/xóa profile, createdAt và preference push lưu/khôi phục.
+- Release arm64 đã build/cài giữ phiên trên SM-X110; khởi chạy không có adb reverse/Metro. Bản cài cuối đang cập nhật các sửa lỗi QA trên. Không upload APK tới dịch vụ kiểm tra bên ngoài.
+- Native Firebase Android: workspace chưa có `google-services.json` và app.json chưa trỏ file. Đã hỏi đường dẫn để kiểm push thật khi app đóng; center/WS và preference vẫn kiểm được. SMTP chỉ dùng mock/Mailpit cho test, không gửi thư tới người thật.

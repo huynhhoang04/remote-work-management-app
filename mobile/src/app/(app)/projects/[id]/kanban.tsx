@@ -209,7 +209,7 @@ export default function ProjectKanbanScreen() {
       )}
 
       {transferTask ? <TaskTransferDialog task={transferTask} onClose={() => setTransferTask(null)} /> : null}
-      {canWrite ? (
+      {canWrite && (tasks.data?.length ?? 0) > 0 ? (
         <FAB
           icon="plus"
           label={STR.tasks.createTitle}

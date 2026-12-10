@@ -42,7 +42,7 @@ function ThemedApplication() {
               <SnackbarProvider>
                 <ServerWakeBanner />
                 <RealtimeBridge />
-                <Stack screenOptions={{ headerShown: false }}>
+                <Stack screenOptions={{ headerShown: false, statusBarStyle: scheme === 'dark' ? 'light' : 'dark' }}>
                   <Stack.Screen name="index" />
                   <Stack.Screen name="(auth)" />
                   <Stack.Screen name="(app)" />

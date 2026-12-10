@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Icon, Text, useTheme } from 'react-native-paper';
 import { radius, spacing } from '../theme/tokens';
 import { STR } from '../utils/constants';
@@ -25,15 +25,15 @@ export function StateView({ status, onRetry, emptyText, emptyHint, errorText, ic
 
   if (status === 'loading') {
     return (
-      <View style={styles.center}>
+      <StateContainer>
         <ActivityIndicator size="large" />
-      </View>
+      </StateContainer>
     );
   }
 
   if (status === 'empty') {
     return (
-      <View style={styles.center}>
+      <StateContainer>
         <View style={[styles.iconBadge, { backgroundColor: theme.colors.primaryContainer }]}>
           <Icon source={icon ?? 'folder-plus-outline'} size={40} color={theme.colors.primary} />
         </View>
@@ -46,13 +46,13 @@ export function StateView({ status, onRetry, emptyText, emptyHint, errorText, ic
           </Text>
         ) : null}
         <View style={styles.actions}>{children}</View>
-      </View>
+      </StateContainer>
     );
   }
 
   if (status === 'error') {
     return (
-      <View style={styles.center}>
+      <StateContainer>
         <View style={[styles.iconBadge, { backgroundColor: `${theme.colors.error}1A` }]}>
           <Icon source="alert-circle-outline" size={40} color={theme.colors.error} />
         </View>
@@ -64,15 +64,30 @@ export function StateView({ status, onRetry, emptyText, emptyHint, errorText, ic
             {STR.retry}
           </Button>
         ) : null}
-      </View>
+      </StateContainer>
     );
   }
 
   return <>{children}</>;
 }
 
+/** Khu vực hẹp vẫn cuộn tới CTA được; trạng thái inline giữ chiều cao tự nhiên. */
+function StateContainer({ children }: { children: React.ReactNode }) {
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const overflow = viewportHeight > 0 && contentHeight + spacing.xl * 2 > viewportHeight + 1;
+  const content = <View onLayout={(event) => setContentHeight(event.nativeEvent.layout.height)} style={styles.stateContent}>{children}</View>;
+  return <View style={styles.viewport} onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
+    {overflow ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.scrollContent}>{content}</ScrollView> : <View style={styles.center}>{content}</View>}
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  viewport: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  scroll: { flex: 1 },
+  stateContent: { alignItems: 'center', width: '100%' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  scrollContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   iconBadge: { width: 80, height: 80, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
   title: { marginTop: spacing.lg, textAlign: 'center', fontWeight: '600' },
   hint: { marginTop: spacing.xs, textAlign: 'center', maxWidth: 280 },

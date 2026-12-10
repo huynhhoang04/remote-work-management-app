@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -13,7 +12,7 @@ import { useSnackbar } from '@/components/SnackbarProvider';
 import { StateView } from '@/components/StateView';
 import { useChannels } from '@/features/chat/hooks';
 import { useBoards } from '@/features/tasks/hooks';
-import { useCreateInvite, useInvites, useMembers, useProject, useRevokeInvite } from '@/features/projects/hooks';
+import { useMembers, useProject } from '@/features/projects/hooks';
 import type { AppTheme } from '@/theme/paperTheme';
 import { radius, spacing } from '@/theme/tokens';
 import { STR } from '@/utils/constants';
@@ -133,8 +132,8 @@ export default function ProjectDetailScreen() {
           left={(props) => <List.Icon {...props} icon="view-column-outline" />} onPress={() => router.push(`/projects/${id}/kanban?boardId=${board.id}`)}
           right={() => canManage ? <IconButton icon="cog-outline" accessibilityLabel={`${STR.projects.manageResource} ${board.name}`} onPress={() => openResource({ kind: 'board', id: board.id, name: board.name, version: board.version, protected: board.defaultBoard })} /> : null} />)}
       </ScrollView>
+      {inviteVisible ? <ProjectInviteDialog projectId={id} onDismiss={() => setInviteVisible(false)} /> : null}
       <Portal>
-        {inviteVisible ? <ProjectInviteDialog projectId={id} onDismiss={() => setInviteVisible(false)} /> : null}
         <Dialog visible={Boolean(resource)} dismissable={!saveResource.isPending && !removeResource.isPending} onDismiss={() => setResource(null)}>
           <Dialog.Title>{resource?.kind === 'channel' ? STR.projects.channelName : STR.projects.boardName}</Dialog.Title>
           <Dialog.Content>

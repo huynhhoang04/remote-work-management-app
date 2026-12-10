@@ -33,6 +33,7 @@ function ApplicationStack() {
   return (
     <Stack
       screenOptions={{
+        statusBarStyle: theme.dark ? 'light' : 'dark',
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.onSurface,
         headerTitleStyle: { fontWeight: '600', fontSize: 18 },

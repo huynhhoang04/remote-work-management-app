@@ -323,3 +323,12 @@ Chuông ở tab Thông báo dùng chung query `notification-preferences` với s
 `features/projects/ProjectForm` dùng chung tạo/sửa. Một nút Thêm thành viên mở `ProjectInviteDialog`: tab Mã mời (chỉ mã chung) và Mời qua email (email, trạng thái, gửi lại, thu hồi). Dialog cao tối đa 85%, cuộn được, nút tự wrap. Query invites poll 3s khi có PENDING/SENDING, dừng khi kết thúc. Receipt giữ UUID theo body qua lỗi mạng; resend dùng UUID mới khi chủ động gửi lại.
 
 Link mời mới/cũ đều mở `/projects/join`, form nhận mã qua query. Session giữ pendingInviteCode hợp lệ 12 ký tự trong SecureStore; guard chuyển sang login, sau login/register quay về xác nhận join. Không tự join từ deep link. Mã được xóa khi join thành công hoặc Bỏ qua lời mời; logout để đổi sang đúng tài khoản vẫn giữ mã chờ. Chuỗi URL tùy ý không được làm redirect target.
+
+
+### QA responsive và Portal (10/12/2026)
+
+MonthCalendar chia thành từng hàng 7 cell `flex:1`, không dùng phần trăm + flexWrap (Yoga có thể làm cột Chủ nhật rơi xuống hàng mới ở màn hẹp). Test kiểm thứ Hai/Chủ nhật, tháng 6 hàng và năm nhuận, giữ test chuyển từ ngày 31 và marker trước đó.
+
+Native Stack đặt statusBarStyle theo theme để thanh trạng thái đổi ngay cùng Tối/Sáng. Chip lịch mở rộng vùng chạm dọc; switch mute có accessibilityLabel. StateView đo phần nội dung và tự cuộn khi khu vực hiển thị không đủ, tránh đè bộ lọc/CTA ở màn 320dp chữ 200%; bảng rỗng dùng một CTA thay vì thêm FAB chồng lên.
+
+ProjectInviteDialog tự sở hữu Portal và được mount ngoài Portal của trang dự án. Hook snackbar/query được đọc trước khi render qua Portal, tránh mất context và crash release. Regression test mở dialog từ ProjectDetailScreen bằng Paper Portal thật, chuyển tab email và kiểm email trống. Không mock Portal hay SnackbarProvider trong test này.

@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import dayjs from 'dayjs';
 import React from 'react';
 import { PaperProvider } from 'react-native-paper';
@@ -27,4 +27,18 @@ describe('MonthCalendar', () => {
     await fireEvent.press(screen.getByLabelText('31/03/2026, 2 sự kiện'));
     expect(onSelect.mock.calls[0][0].format('YYYY-MM-DD')).toBe('2026-03-31');
   });
+});
+
+test.each([
+  ['2026-12-01', 5, '30/11/2026', '06/12/2026'],
+  ['2026-08-01', 6, '27/07/2026', '02/08/2026'],
+  ['2028-02-01', 5, '31/01/2028', '06/02/2028'],
+])('month %s keeps seven day cells in every row starting Monday', async (date, rowCount, monday, sunday) => {
+  const screen = await render(<PaperProvider theme={getPaperTheme('dark')}><MonthCalendar month={dayjs(date)} selected={dayjs(date)} markers={{}} onSelect={jest.fn()} onMonthChange={jest.fn()} /></PaperProvider>);
+  const rows = screen.getAllByTestId(/^calendar-week-/);
+  expect(rows).toHaveLength(rowCount);
+  for (const row of rows) expect(within(row).getAllByRole('button')).toHaveLength(7);
+  const days = within(rows[0]).getAllByRole('button');
+  expect(days[0].props.accessibilityLabel).toContain(monday);
+  expect(days[6].props.accessibilityLabel).toContain(sunday);
 });

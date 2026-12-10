@@ -81,7 +81,7 @@ export default function ConversationSettingsScreen() {
         ) : null}
         {conversation.data.type === 'GROUP' ? <Button icon="calendar-clock-outline" mode="contained-tonal" onPress={() => router.push(`/chat/${id}/reminders`)}>{STR.bot.title}</Button> : null}
         {conversation.data.peerId ? <Button icon="account-outline" onPress={() => router.push(`/users/${conversation.data.peerId}`)}>{STR.account.profileTitle}</Button> : null}
-        <View style={styles.preference}><Text style={styles.flex}>{STR.chat.mute}</Text><Switch value={conversation.data.muted ?? false} disabled={preference.isPending} onValueChange={(value) => preference.mutate(value)} /></View>
+        <View style={styles.preference}><Text style={styles.flex}>{STR.chat.mute}</Text><Switch accessibilityLabel={STR.chat.mute} value={conversation.data.muted ?? false} disabled={preference.isPending} onValueChange={(value) => preference.mutate(value)} /></View>
         <View style={styles.tabs}>{([['MEMBER', STR.chat.members], ['IMAGE', STR.chat.media], ['LINK', STR.chat.links], ['FILE', STR.chat.files]] as const).map(([key, label]) => <Button key={key} compact mode={tab === key ? 'contained-tonal' : 'text'} onPress={() => setTab(key)}>{label}</Button>)}</View>
         {tab !== 'MEMBER' ? <ConversationMedia id={id} kind={tab} /> : conversation.data.type === 'GROUP' ? (
           <>
