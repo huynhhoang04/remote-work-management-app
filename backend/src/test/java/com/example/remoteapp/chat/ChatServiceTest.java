@@ -59,6 +59,7 @@ class ChatServiceTest {
     @Mock private AuditService auditService;
     @Mock private com.example.remoteapp.file.FileService fileService;
     @Mock private ReactionStore reactions;
+    @Mock private org.springframework.context.ApplicationEventPublisher events;
 
     private ChatService chatService;
     private UUID actorId;
@@ -68,7 +69,7 @@ class ChatServiceTest {
     void setUp() {
         chatService = new ChatService(conversationRepository, memberRepository, messageRepository,
                 projectService, permissionService, userService, notificationService,
-                messagingTemplate, auditService, fileService, reactions);
+                messagingTemplate, auditService, fileService, reactions, events);
         actorId = UUID.randomUUID();
         otherId = UUID.randomUUID();
     }
@@ -129,7 +130,7 @@ class ChatServiceTest {
         when(projectService.hasCommonProject(actorId, otherId)).thenReturn(true);
         when(memberRepository.findByConversationIdAndUserId(conversationId, actorId))
                 .thenReturn(Optional.of(member));
-        when(messageRepository.findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+        when(messageRepository.findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
                 conversationId)).thenReturn(Optional.empty());
         when(messageRepository.countByConversationIdAndSenderIdNot(conversationId, actorId))
                 .thenReturn(0L);

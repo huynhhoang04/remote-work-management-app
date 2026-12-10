@@ -15,6 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class NoopPushSender implements PushSender {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Override public boolean isEnabled() { return false; }
+
     /**
      * Ghi log số token sẽ nhận push (không gửi thật).
      *

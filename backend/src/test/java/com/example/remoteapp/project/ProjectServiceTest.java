@@ -52,13 +52,15 @@ class ProjectServiceTest {
     private UserService userService;
 
     private ProjectPermissionService permissionService;
+    @Mock private org.springframework.context.ApplicationEventPublisher events;
+
     private ProjectService projectService;
 
     @BeforeEach
     void setUp() {
         permissionService = new ProjectPermissionService(projectRepository, projectMemberRepository);
         projectService = new ProjectService(projectRepository, projectMemberRepository, permissionService,
-                userRepository, auditService, userService);
+                userRepository, auditService, userService, events);
     }
 
     private Project project() {

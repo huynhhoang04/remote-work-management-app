@@ -100,6 +100,42 @@ public class NotificationService {
         }
     }
 
+    /** Chỉ ghi DB; lịch bot ghi notification và delivery cùng transaction tạo card.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional
+    public NotificationResponse storeOnly(UUID userId, NotificationType type, String title, String body,
+            String refType, UUID refId, String dedupeKey) {
+        if (dedupeKey == null) throw new AppException(ErrorCode.VALIDATION_ERROR, "Thông báo hệ thống cần mã chống trùng");
+        notificationRepository.initialize(UUID.randomUUID(), userId, type.name(), title, body.substring(0, Math.min(1000, body.length())), refType, refId, dedupeKey);
+        return NotificationResponse.from(notificationRepository.findByDedupeKey(dedupeKey)
+            .orElseThrow(() -> new AppException(ErrorCode.NOTIFICATION_NOT_FOUND, "Không tìm thấy thông báo vừa lưu")));
+    }
+
+    /** Giao realtime sau khi claim delivery đã commit, không giữ khóa DB lúc gọi broker.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    public void deliverStoredRealtime(UUID notificationId, UUID userId) {
+        NotificationResponse payload = stored(notificationId, userId);
+        if ("CONVERSATION".equals(payload.refType()) && !conversationPushPolicy.canRead(payload.refId(), userId)) return;
+        messagingTemplate.convertAndSendToUser(userId.toString(), QUEUE_NOTIFICATIONS, payload);
+    }
+
+    /** Giao push theo preference hiện tại; false là suppressed/no-op/không còn device hợp lệ.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    public boolean deliverStoredPush(UUID notificationId, UUID userId, UUID occurrenceId) {
+        NotificationResponse payload = stored(notificationId, userId);
+        if (!pushSender.isEnabled() || ("CONVERSATION".equals(payload.refType()) && !conversationPushPolicy.allows(payload.refId(), userId))) return false;
+        List<String> tokens = userService.listFcmTokens(userId);
+        if (tokens.isEmpty()) return false;
+        return pushSender.pushReliable(tokens, payload.title(), payload.body(), Map.of(
+            "notificationId", notificationId.toString(), "occurrenceId", occurrenceId.toString(),
+            "refType", payload.refType(), "refId", payload.refId().toString()));
+    }
+
+    private NotificationResponse stored(UUID notificationId, UUID userId) {
+        return NotificationResponse.from(notificationRepository.findByIdAndUserId(notificationId, userId)
+            .orElseThrow(() -> new AppException(ErrorCode.NOTIFICATION_NOT_FOUND, "Không tìm thấy thông báo")));
+    }
+
     /**
      * Phân trang thông báo của người dùng.
      *
@@ -164,6 +200,7 @@ public class NotificationService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2
      */
     private void sendRealtime(UUID userId, NotificationResponse payload) {
+        if ("CONVERSATION".equals(payload.refType()) && !conversationPushPolicy.canRead(payload.refId(), userId)) return;
         try {
             messagingTemplate.convertAndSendToUser(userId.toString(), QUEUE_NOTIFICATIONS, payload);
         } catch (RuntimeException ex) {

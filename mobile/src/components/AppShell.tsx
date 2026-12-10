@@ -28,7 +28,7 @@ const destinations: { path: Href; label: string; icon: string }[] = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const theme = useTheme<AppTheme>();
   const pathname = usePathname();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { user } = useSession();
   const conversations = useConversations();
@@ -104,10 +104,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               return <TouchableRipple key={String(item.path)} style={styles.destination} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)}>
                 <View style={styles.destinationContent}>
                   <View style={[styles.destinationIcon, selected && { backgroundColor: theme.colors.surfaceSelected }]}>
-                    {item.path === '/profile' ? user?.avatarUrl ? <Avatar.Image size={24} source={authImageSource(user.avatarUrl)!} /> : <Avatar.Text size={24} label={initials(user?.fullName)} style={{ backgroundColor: theme.colors.brandPrimary }} color={theme.colors.onBrandPrimary} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
+                    {item.path === '/profile' ? user?.avatarUrl ? <Avatar.Image size={24} source={authImageSource(user.avatarUrl)!} /> : <Avatar.Text size={24} maxFontSizeMultiplier={1.2} label={initials(user?.fullName)} style={{ backgroundColor: theme.colors.brandPrimary }} color={theme.colors.onBrandPrimary} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
                     {badge > 0 ? <Badge style={styles.badge}>{badge > 99 ? '99+' : badge}</Badge> : null}
                   </View>
-                  <Text style={[styles.destinationLabel, { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant }]}>{item.label}</Text>
+                  <Text style={[styles.destinationLabel, { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant }]}>{item.path === '/deadlines' && fontScale > 1.3 ? STR.navigation.calendarShort : item.label}</Text>
                 </View>
               </TouchableRipple>;
             })}</View>

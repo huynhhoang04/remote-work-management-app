@@ -69,6 +69,7 @@ class FeatureIntegrationTest {
                 () -> Path.of(System.getProperty("java.io.tmpdir"), "remoteapp-it-uploads").toString());
         // Không để scheduler chạy trong test
         registry.add("app.reminder.initial-delay-ms", () -> "3600000");
+        registry.add("app.chat-reminder.enabled", () -> "false");
     }
 
     @MockBean
@@ -77,6 +78,11 @@ class FeatureIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private ChatWsController chatWsController;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private com.example.remoteapp.chat.reminder.ChatReminderOccurrenceWorker botOccurrenceWorker;
+    @Autowired private com.example.remoteapp.chat.reminder.ChatReminderDeliveryWorker botDeliveryWorker;
+    @Autowired private com.example.remoteapp.chat.reminder.ChatReminderDeliveryStore botDeliveryStore;
+    @org.springframework.boot.test.mock.mockito.SpyBean private com.example.remoteapp.notification.NotificationService notificationService;
     @Autowired @Qualifier("brokerChannel") private AbstractSubscribableChannel brokerChannel;
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
@@ -675,6 +681,123 @@ class FeatureIntegrationTest {
             new WsSendMessageRequest(UUID.fromString(conversation), "blocked ws", null, UUID.randomUUID(), List.of()),
             () -> userB)).isInstanceOfSatisfying(com.example.remoteapp.common.AppException.class,
                 error -> assertThat(error.getErrorCode()).isEqualTo(com.example.remoteapp.common.ErrorCode.DIRECT_COMMON_PROJECT_REQUIRED));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Test
+    void scheduledBot_concurrentWorkersCommitOneCardAndNotifications_thenRetryDelivery() throws Exception {
+        String emailA = "bot-a-" + UUID.randomUUID() + "@example.com", emailB = "bot-b-" + UUID.randomUUID() + "@example.com";
+        register(emailA,"password-123","Bot owner"); register(emailB,"password-123","Bot member");
+        JsonNode a=login(emailA,"password-123"), b=login(emailB,"password-123");
+        String token=a.path("accessToken").asText(), memberToken=b.path("accessToken").asText();
+        UUID memberId=UUID.fromString(b.path("user").path("id").asText());
+        String project=createProject(token,"Bot concurrency");
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization","Bearer "+memberToken)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+createInvite(token,project)+"\"}")).andExpect(status().isOk());
+        JsonNode channels=objectMapper.readTree(mockMvc.perform(get("/api/v1/projects/"+project+"/chat-channels").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String channel=channels.get(0).path("id").asText(), base="/api/v1/conversations/"+channel+"/reminders";
+        String day=java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2).toString();
+        String body="{\"title\":\"Bot meeting\",\"body\":\"Update progress\",\"eventUrl\":\"https://zoom.us/j/123\",\"timezone\":\"UTC\",\"recurrenceType\":\"ONCE\",\"startDate\":\""+day+"\",\"eventTime\":\"12:00\",\"leadMinutes\":0,\"clientRequestId\":\""+UUID.randomUUID()+"\"}";
+        mockMvc.perform(post(base).header("Authorization","Bearer "+memberToken).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        JsonNode rule=objectMapper.readTree(mockMvc.perform(post(base).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.pendingCount").value(1)).andReturn().getResponse().getContentAsString());
+        String ruleId=rule.path("id").asText();
+        mockMvc.perform(post(base).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(ruleId));
+        mockMvc.perform(post(base).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body.replace("Bot meeting","Changed meeting")))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        UUID occurrence=jdbc.queryForObject("select id from chat_reminder_occurrences where rule_id=?",UUID.class,UUID.fromString(ruleId));
+        jdbc.update("update chat_reminder_occurrences set event_at=now()-interval '1 minute',send_at=now()-interval '1 minute' where id=?",occurrence);
+        org.mockito.Mockito.doThrow(new com.example.remoteapp.common.AppException(com.example.remoteapp.common.ErrorCode.VALIDATION_ERROR))
+            .when(notificationService).storeOnly(org.mockito.ArgumentMatchers.eq(memberId),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> botOccurrenceWorker.process(occurrence)).isInstanceOf(com.example.remoteapp.common.AppException.class);
+            assertThat(jdbc.queryForObject("select count(*) from messages where bot_occurrence_id=?",Long.class,occurrence)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from notifications where dedupe_key like ?",Long.class,"CHAT_EVENT:"+occurrence+":%")).isZero();
+            assertThat(jdbc.queryForObject("select state from chat_reminder_occurrences where id=?",String.class,occurrence)).isEqualTo("PENDING");
+        } finally { org.mockito.Mockito.reset(notificationService); }
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try { var first=pool.submit(() -> botOccurrenceWorker.process(occurrence)); var second=pool.submit(() -> botOccurrenceWorker.process(occurrence)); first.get(); second.get(); }
+        finally { pool.shutdownNow(); }
+        botOccurrenceWorker.process(occurrence);
+        assertThat(jdbc.queryForObject("select count(*) from messages where bot_occurrence_id=?",Long.class,occurrence)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where dedupe_key like ?",Long.class,"CHAT_EVENT:"+occurrence+":%")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from chat_reminder_deliveries where occurrence_id=?",Long.class,occurrence)).isEqualTo(2);
+        mockMvc.perform(get("/api/v1/conversations/"+channel+"/messages").header("Authorization","Bearer "+memberToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].kind").value("BOT_EVENT")).andExpect(jsonPath("$[0].senderId").isEmpty())
+            .andExpect(jsonPath("$[0].botEvent.eventTitle").value("Bot meeting"));
+        mockMvc.perform(get("/api/v1/conversations/"+channel).header("Authorization","Bearer "+memberToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(1));
+        UUID delivery=jdbc.queryForObject("select id from chat_reminder_deliveries where occurrence_id=? and user_id=?",UUID.class,occurrence,memberId);
+        org.mockito.Mockito.doThrow(new com.example.remoteapp.common.AppException(com.example.remoteapp.common.ErrorCode.PUSH_DELIVERY_FAILED))
+            .when(notificationService).deliverStoredPush(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(memberId),org.mockito.ArgumentMatchers.eq(occurrence));
+        try {
+            botDeliveryWorker.process(delivery);
+            assertThat(jdbc.queryForObject("select state from chat_reminder_deliveries where id=?",String.class,delivery)).isEqualTo("RETRY");
+            assertThat(jdbc.queryForObject("select ws_state from chat_reminder_deliveries where id=?",String.class,delivery)).isEqualTo("SENT");
+            org.mockito.Mockito.doCallRealMethod().when(notificationService).deliverStoredPush(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(memberId),org.mockito.ArgumentMatchers.eq(occurrence));
+            jdbc.update("update chat_reminder_deliveries set next_attempt_at=now()-interval '1 second' where id=?",delivery);
+            botDeliveryWorker.process(delivery); botDeliveryWorker.process(delivery);
+            assertThat(jdbc.queryForObject("select state from chat_reminder_deliveries where id=?",String.class,delivery)).isEqualTo("SENT");
+            assertThat(jdbc.queryForObject("select push_state from chat_reminder_deliveries where id=?",String.class,delivery)).isEqualTo("SUPPRESSED");
+            assertThat(jdbc.queryForObject("select attempts from chat_reminder_deliveries where id=?",Integer.class,delivery)).isEqualTo(2);
+        } finally { org.mockito.Mockito.reset(notificationService); }
+        UUID other=jdbc.queryForObject("select id from chat_reminder_deliveries where occurrence_id=? and user_id<>?",UUID.class,occurrence,memberId);
+        var oldClaim=botDeliveryStore.claim(other);
+        botDeliveryWorker.process(other);
+        assertThat(jdbc.queryForObject("select attempts from chat_reminder_deliveries where id=?",Integer.class,other)).isEqualTo(1);
+        jdbc.update("update chat_reminder_deliveries set lease_until=now()-interval '1 second' where id=?",other);
+        botDeliveryWorker.process(other);
+        botDeliveryStore.recordChannel(oldClaim,false,com.example.remoteapp.chat.reminder.DeliveryChannelState.PENDING);
+        assertThat(jdbc.queryForObject("select push_state from chat_reminder_deliveries where id=?",String.class,other)).isEqualTo("SUPPRESSED");
+        mockMvc.perform(get(base).header("Authorization","Bearer "+memberToken)).andExpect(status().isOk());
+        long currentVersion=jdbc.queryForObject("select version from chat_reminder_rules where id=?",Long.class,UUID.fromString(ruleId));
+        mockMvc.perform(patch(base+"/"+ruleId).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
+            .content(body.replace("Bot meeting","Updated meeting").substring(0,body.replace("Bot meeting","Updated meeting").length()-1)+",\"version\":"+currentVersion+"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        mockMvc.perform(get("/api/v1/conversations/"+channel+"/messages").header("Authorization","Bearer "+memberToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].botEvent.eventTitle").value("Bot meeting"));
+        mockMvc.perform(delete("/api/v1/projects/"+project).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select state from chat_reminder_rules where id=?",String.class,UUID.fromString(ruleId))).isEqualTo("CANCELLED");
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Test
+    void botRules_versionPauseGraceAndDeleteChannelCancelPending() throws Exception {
+        String email="bot-admin-"+UUID.randomUUID()+"@example.com";register(email,"password-123","Owner");
+        JsonNode actor=login(email,"password-123");String token=actor.path("accessToken").asText();
+        String project=createProject(token,"Bot state");
+        String channel=objectMapper.readTree(mockMvc.perform(post("/api/v1/projects/"+project+"/chat-channels")
+            .header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"bot-events\"}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText();
+        String base="/api/v1/conversations/"+channel+"/reminders";
+        String day=java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(3).toString();
+        String body="{\"title\":\"State meeting\",\"body\":\"Details\",\"timezone\":\"UTC\",\"recurrenceType\":\"ONCE\",\"startDate\":\""+day+"\",\"eventTime\":\"12:00\",\"leadMinutes\":0,\"clientRequestId\":\""+UUID.randomUUID()+"\"}";
+        JsonNode rule=objectMapper.readTree(mockMvc.perform(post(base).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String ruleId=rule.path("id").asText();
+        UUID occurrence=jdbc.queryForObject("select id from chat_reminder_occurrences where rule_id=?",UUID.class,UUID.fromString(ruleId));
+        mockMvc.perform(patch(base+"/"+ruleId+"/state").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"PAUSED\",\"version\":0}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        jdbc.update("update chat_reminder_occurrences set event_at=now()-interval '30 minutes',send_at=now()-interval '30 minutes' where id=?",occurrence);
+        botOccurrenceWorker.process(occurrence);
+        assertThat(jdbc.queryForObject("select state from chat_reminder_occurrences where id=?",String.class,occurrence)).isEqualTo("PENDING");
+        mockMvc.perform(patch(base+"/"+ruleId+"/state").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"ACTIVE\",\"version\":0}"))
+            .andExpect(status().isConflict());
+        mockMvc.perform(patch(base+"/"+ruleId+"/state").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"ACTIVE\",\"version\":1}"))
+            .andExpect(status().isOk());
+        botOccurrenceWorker.process(occurrence);
+        assertThat(jdbc.queryForObject("select state from chat_reminder_occurrences where id=?",String.class,occurrence)).isEqualTo("SKIPPED");
+        assertThat(jdbc.queryForObject("select state from chat_reminder_rules where id=?",String.class,UUID.fromString(ruleId))).isEqualTo("COMPLETED");
+        JsonNode next=objectMapper.readTree(mockMvc.perform(patch(base+"/"+ruleId).header("Authorization","Bearer "+token)
+            .contentType(MediaType.APPLICATION_JSON).content(body.substring(0,body.length()-1)+",\"version\":3}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2)).andReturn().getResponse().getContentAsString());
+        mockMvc.perform(patch(base+"/"+ruleId+"/state").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"state\":\"PAUSED\",\"version\":"+next.path("version").asLong()+"}" )).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/conversations/"+channel+"?version=0").header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from chat_reminder_occurrences where rule_id=? and state='PENDING'",Long.class,UUID.fromString(ruleId))).isZero();
+        assertThat(jdbc.queryForObject("select state from chat_reminder_rules where id=?",String.class,UUID.fromString(ruleId))).isEqualTo("CANCELLED");
     }
 
     private void register(String email, String password, String fullName) throws Exception {

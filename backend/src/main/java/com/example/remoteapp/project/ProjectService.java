@@ -39,6 +39,14 @@ public class ProjectService {
         return projectMemberRepository.hasCommonProject(first, second);
     }
 
+    /** Thành viên hiện tại cho scheduler hệ thống, không dùng quyền của người tạo lịch đã rời.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional(readOnly=true)
+    public List<UUID> memberIdsForSystem(UUID projectId) {
+        permissionService.requireProject(projectId);
+        return projectMemberRepository.findByProjectIdOrderByJoinedAtAsc(projectId).stream().map(ProjectMember::getUserId).toList();
+    }
+
     private static final String ENTITY_TYPE = "PROJECT";
 
     private final ProjectRepository projectRepository;
@@ -47,6 +55,7 @@ public class ProjectService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final UserService userService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -61,13 +70,14 @@ public class ProjectService {
      */
     public ProjectService(ProjectRepository projectRepository, ProjectMemberRepository projectMemberRepository,
                           ProjectPermissionService permissionService, UserRepository userRepository,
-                          AuditService auditService, UserService userService) {
+                          AuditService auditService, UserService userService, org.springframework.context.ApplicationEventPublisher events) {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.permissionService = permissionService;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.userService = userService;
+        this.events = events;
     }
 
     /**
@@ -161,6 +171,7 @@ public class ProjectService {
         project.setDeletedAt(Instant.now());
         projectRepository.save(project);
         auditService.record(actorId, projectId, AuditAction.PROJECT_DELETED, ENTITY_TYPE, projectId, null);
+        events.publishEvent(new ProjectDeletedEvent(projectId));
     }
 
     /**

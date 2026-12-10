@@ -94,6 +94,7 @@ class NotificationServiceTest {
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2, §F1 */
     @Test
     void mutedConversation_stillStoresAndBroadcastsWithoutPush() {
+        when(conversationPushPolicy.canRead(any(),eq(userId))).thenReturn(true);
         notificationService.notify(userId, NotificationType.MESSAGE, "T", "B", "CONVERSATION", UUID.randomUUID(), null);
         verify(notificationRepository).save(any());
         verify(messagingTemplate).convertAndSendToUser(eq(userId.toString()), eq("/queue/notifications"), any(Object.class));
@@ -103,6 +104,7 @@ class NotificationServiceTest {
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
     @Test
     void externalDelivery_waitsForTransactionCommit() {
+        when(conversationPushPolicy.canRead(any(),eq(userId))).thenReturn(true);
         org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         try {
             notificationService.notify(userId, NotificationType.MESSAGE, "T", "B", "CONVERSATION", UUID.randomUUID(), null);

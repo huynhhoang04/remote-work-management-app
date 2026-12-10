@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { parseStompBody, realtime } from '../../api/ws';
 import { useSession } from '../../store/session';
-import type { NotificationDto, UnreadCountDto } from '../../types/api';
+import type { NotificationDto } from '../../types/api';
 import { registerForPushNotifications, unregisterPushNotifications } from '../push/push';
 import { Notifications } from '../push/safeNotifications';
 
@@ -44,9 +44,12 @@ export function RealtimeBridge() {
     const unsubscribe = realtime.subscribe('/user/queue/notifications', (message) => {
       const notification = parseStompBody<NotificationDto>(message);
       if (!notification) return;
-      queryClient.setQueryData<UnreadCountDto>(['notifications', 'unread'], (current) => ({
-        count: (current?.count ?? 0) + 1,
-      }));
+      // Delivery retry có thể phát lại cùng notificationId; badge luôn đọc số đếm từ server.
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
+      if (notification.type === 'CHAT_EVENT_REMINDER' && notification.refId) {
+        void queryClient.invalidateQueries({ queryKey: ['chat-reminders', notification.refId] });
+        void queryClient.invalidateQueries({ queryKey: ['chat-reminder-history', notification.refId] });
+      }
       void queryClient.invalidateQueries({ queryKey: ['notifications'], exact: true });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
     });

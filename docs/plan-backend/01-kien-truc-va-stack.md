@@ -267,3 +267,7 @@ Client SEND /app/chat.send → ChatWsController → ChatService (lưu DB)
 ### Adapter scope file và chính sách DIRECT (V10)
 
 FileService nhận List<FileScopeAuthorizer>; TaskFileScopeAuthorizer chỉ dùng TaskRepository và ProjectPermissionService, ChatFileScopeAuthorizer gọi ConversationAccessService. ConversationAccessService dùng ProjectCollaborationService (chỉ ProjectMemberRepository), không phụ thuộc ProjectService/UserService/FileService, nên không tạo vòng bean. ChatService vẫn lấy DTO project qua ProjectService và file qua public FileService. NotificationService dùng ConversationPushPolicy để áp dụng mute/quyền đọc lúc push. Các WS message/reaction/read receipt và push chỉ phát sau commit.
+
+### Scheduler bot (V11)
+
+ChatReminderService quản lý spec/rule và gọi ConversationAccessService/ProjectPermissionService. Occurrence worker gọi public ChatService.appendBotEvent, ProjectService.memberIdsForSystem và NotificationService.storeOnly trong cùng transaction. ChatService không phụ thuộc reminder service. DeliveryStore dùng transaction REQUIRES_NEW cho claim/kết quả; DeliveryWorker không mở transaction khi gọi WS/FCM. ClockConfig cấp Clock.systemUTC thay được trong test. Spring ApplicationEventPublisher chỉ dùng sự kiện nội bộ sau commit xóa resource, listener gọi lifecycle service hủy pending; không có message broker.

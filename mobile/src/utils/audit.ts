@@ -27,6 +27,10 @@ export function formatAuditMetadata(metadata?: string | null): string | null {
       const role = (STR.roles as Record<string, string>)[value];
       return role ? `${STR.auditDetails.role} · ${role}` : null;
     }
+    case 'revision':
+      return /^\d+$/.test(value) ? `${STR.bot.revision} · ${value}` : null;
+    case 'state':
+      return (STR.bot.states as Record<string, string>)[value] ?? null;
     case 'reason':
       return `${STR.tasks.assignmentReason} · ${value}`;
     case 'assignees':

@@ -1,11 +1,12 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, FlatList, Linking, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, Dialog, IconButton, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 import { chatApi } from '@/api/chat';
 import { filesApi } from '@/api/files';
-import { normalizeError } from '@/api/errors';
+import { ApiError, normalizeError } from '@/api/errors';
 import { parseStompBody, realtime } from '@/api/ws';
 import { MessageBubble } from '@/components/MessageBubble';
 import { useSnackbar } from '@/components/SnackbarProvider';
@@ -46,6 +47,7 @@ export default function ChatRoomScreen() {
   const [otherReadId, setOtherReadId] = useState<string | null>(null);
   const receipt = useRef<{ fingerprint: string; id: string } | null>(null);
   const lastMarked = useRef<string | null>(null);
+  const seenMessages = useRef(new Set<string>());
   const isReading = useRef(false);
   isReading.current = focused && foreground && atBottom;
   const readOnly = !conversation.data || conversation.data.canSend === false;
@@ -56,6 +58,9 @@ export default function ChatRoomScreen() {
     const index = chronological.findIndex((item) => item.id === otherReadId);
     return new Set(index < 0 ? [] : chronological.slice(0, index + 1).map((item) => item.id));
   }, [chronological, otherReadId]);
+
+  useEffect(() => { chronological.forEach((message) => seenMessages.current.add(message.id)); }, [chronological]);
+  useEffect(() => { seenMessages.current.clear(); lastMarked.current = null; }, [id]);
 
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -77,8 +82,10 @@ export default function ChatRoomScreen() {
       if (!payload) return;
       if ('lastReadMessageId' in payload) { if (payload.userId !== user?.id) setOtherReadId(payload.lastReadMessageId); return; }
       if (!payload.id || payload.conversationId !== id) return;
+      const alreadySeen = seenMessages.current.has(payload.id);
+      seenMessages.current.add(payload.id);
       upsertMessageToCache(cache, payload, id);
-      if (!isReading.current && payload.senderId !== user?.id) setIncoming((count) => count + 1);
+      if (!alreadySeen && !isReading.current && payload.senderId !== user?.id) setIncoming((count) => count + 1);
       void cache.invalidateQueries({ queryKey: ['conversations'] });
     });
     const events = realtime.subscribe(`/topic/conversations.${id}.events`, (frame) => {
@@ -103,7 +110,7 @@ export default function ChatRoomScreen() {
     mutationFn: async (source: 'image' | 'file') => {
       const file = source === 'image' ? await pickImage() : await pickDocument();
       if (!file) return null;
-      if (files.length >= 10 || (file.size ?? 0) > 10 * 1024 * 1024) throw new Error(STR.chat.maxAttachments);
+      if (files.length >= 10 || (file.size ?? 0) > 10 * 1024 * 1024) throw new ApiError('MESSAGE_ATTACHMENT_INVALID', STR.chat.maxAttachments);
       return chatApi.upload(id, file);
     },
     onSuccess: (file) => { if (file) setFiles((current) => [...current, file]); },
@@ -139,6 +146,8 @@ export default function ChatRoomScreen() {
     }
   }
   async function openFile(file: FileDto) { try { await filesApi.downloadAndShare(file); } catch (error) { show(normalizeError(error).message); } }
+  async function openUrl(url: string) { try { const target = new URL(url); if (target.protocol !== 'https:' || target.username || target.password) return; await Linking.openURL(url); } catch { show(STR.networkError); } }
+  async function copyMessage(message: MessageDto) { try { await Clipboard.setStringAsync(message.content); show(STR.chat.copied); setAction(null); } catch (error) { show(normalizeError(error).message); } }
   function toggleReaction(message: MessageDto, item: ReactionDto) { if (!readOnly) reaction.mutate({ message, key: item.emojiKey, added: !item.userIds.includes(user?.id ?? '') }); }
 
   return <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
@@ -151,7 +160,7 @@ export default function ChatRoomScreen() {
           onEndReachedThreshold={0.3} onEndReached={() => { if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); }}
           ListFooterComponent={messages.isFetchingNextPage ? <StateView status="loading" /> : undefined}
           ListEmptyComponent={<View><StateView status="empty" icon="message-outline" emptyText={STR.chat.noMessages} emptyHint={STR.chat.noMessagesHint} /></View>}
-          renderItem={({ item }) => <MessageBubble message={item} isMine={item.senderId === user?.id} isRead={readSet.has(item.id)} replyTo={item.replyToId ? byId.get(item.replyToId) : null} onLongPress={(message) => { if (!message.id.startsWith('local-')) setAction(message); }} onReaction={toggleReaction} onFile={(file) => void openFile(file)} />} />}
+          renderItem={({ item }) => <MessageBubble message={item} isMine={item.senderId === user?.id} isRead={readSet.has(item.id)} replyTo={item.replyToId ? byId.get(item.replyToId) : null} onLongPress={(message) => { if (!message.id.startsWith('local-')) setAction(message); }} onReaction={toggleReaction} onFile={(file) => void openFile(file)} onUrl={(url) => void openUrl(url)} />} />}
       {!atBottom ? <Button icon="chevron-double-down" mode="contained-tonal" style={styles.jump} onPress={() => { list.current?.scrollToOffset({ offset: 0, animated: true }); setAtBottom(true); setIncoming(0); }}>{STR.chat.jumpBottom}{incoming ? ` · ${incoming}` : ''}</Button> : null}
       {reply ? <View style={styles.inline}><Text style={styles.flex} numberOfLines={2}>{STR.chat.replyingTo} {reply.senderName}: {reply.content}</Text><IconButton icon="close" accessibilityLabel={STR.chat.cancelReply} onPress={() => setReply(null)} /></View> : null}
       {files.length ? <ScrollView horizontal contentContainerStyle={styles.drafts}>{files.map((file) => <Chip key={file.id} onClose={() => removeUpload.mutate(file)} disabled={send.isPending || removeUpload.isPending}>{file.name}</Chip>)}</ScrollView> : null}
@@ -175,7 +184,7 @@ export default function ChatRoomScreen() {
           else setText((value) => `${value}${symbol}`);
           setEmoji(false); setAction(null);
         }} labelStyle={styles.emoji}>{symbol}</Button>)}</View></Dialog.Content>
-        <Dialog.Actions>{action && !readOnly ? <Button icon="reply" onPress={() => { setReply(action); setAction(null); }}>{STR.chat.reply}</Button> : null}<Button onPress={() => { setEmoji(false); setAction(null); }}>{STR.common.close}</Button></Dialog.Actions>
+        <Dialog.Actions style={{ flexWrap: 'wrap' }}>{action ? <Button icon="content-copy" onPress={() => void copyMessage(action)}>{STR.copy}</Button> : null}{action && !readOnly ? <Button icon="reply" onPress={() => { setReply(action); setAction(null); }}>{STR.chat.reply}</Button> : null}<Button onPress={() => { setEmoji(false); setAction(null); }}>{STR.common.close}</Button></Dialog.Actions>
       </Dialog>
     </Portal>
   </View>;

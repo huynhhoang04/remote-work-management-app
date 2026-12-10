@@ -234,3 +234,9 @@ Các kết quả này xác nhận baseline source hiện tại. Bộ plan là th
 - APK debug cho phép xoay đã build thành công và cài cập nhật trên SM-X110, giữ phiên đăng nhập. Đã xác nhận tablet ngang có sidebar bên trái và nội dung bên phải; màn hẹp 360/320dp vẫn truy cập footer. Kiểm tra chữ 200% phát hiện footer/header cần nới theo nội dung, đã sửa và tiếp tục kiểm lại.
 - Bảng có 4 bộ lọc trạng thái/số lượng, Bảng/Danh sách có nhãn, breadcrumb dự án/bảng; phần điều khiển cuộn độc lập trên màn thấp. Task card phẳng; Home trống dùng khung ngắn. Đã đo màu chữ chip trên nền thật, các cặp được kiểm đều từ 4.54:1 trở lên.
 - Mobile sau các thay đổi này qua TypeScript và 65 test. Bot lịch hữu hạn đang triển khai, chưa nghiệm thu bot/profile/email/push toàn app và QA cuối.
+
+### Bot và kiểm tra chữ lớn tiếp theo
+
+- Đã kiểm lịch trên viewport 320dp với font 200%: sửa ngày hai chữ số không xuống dòng, footer/header nới theo nội dung; nhãn footer lịch rút gọn khi chữ lớn. Đã trả độ phân giải, font và xoay của tablet về cấu hình ban đầu.
+- P18–P20 đã có rule/occurrence/delivery bền vững, preview hữu hạn/DST, version/revision, pause/resume/cancel và card BOT_EVENT. Có màn cấu hình, preview, lịch sử và liên kết từ cài đặt GROUP. Đã kiểm rollback giữa message/notification, cạnh tranh worker, một card, retry delivery/lease, grace, xóa channel/project và giữ snapshot tin đã gửi.
+- Backend hiện qua 124 test PostgreSQL/unit, mobile qua TypeScript và 70 test. Collection Bruno 03 có 21 request và 45 script đã kiểm cú pháp. Bản bot cần deploy và smoke test trên server/tablet trước nghiệm thu cuối.

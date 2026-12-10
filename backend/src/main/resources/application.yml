@@ -39,6 +39,12 @@ spring:
       mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
 
 app:
+  chat-reminder:
+    enabled: ${CHAT_REMINDER_ENABLED:true}
+    interval-ms: ${CHAT_REMINDER_INTERVAL_MS:30000}
+    initial-delay-ms: ${CHAT_REMINDER_INITIAL_DELAY_MS:60000}
+    batch-size: ${CHAT_REMINDER_BATCH_SIZE:50}
+    late-grace-minutes: ${CHAT_REMINDER_LATE_GRACE_MINUTES:15}
   jwt:
     # Production: truyen qua bien moi truong JWT_SECRET (>= 32 ky tu)
     secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}

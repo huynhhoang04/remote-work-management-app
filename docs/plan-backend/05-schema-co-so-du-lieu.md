@@ -608,3 +608,12 @@ V9 tạo `task_assignment_mutations` gồm UUID id/task_id/actor_id/client_reque
 - messages.kind VARCHAR(20) NOT NULL DEFAULT USER; cursor index conversation_id/created_at DESC/id DESC cho message chưa xóa.
 - files.conversation_id UUID FK conversations, public_avatar BOOLEAN DEFAULT false NOT NULL; file cũ gắn message được backfill scope, avatar cũ được đánh dấu công khai với user đăng nhập. Index conversation_id/created_at cho media.
 - message_reactions: id UUID PK, message_id FK messages, user_id FK users, emoji_key VARCHAR(20), created_at; unique(message_id,user_id,emoji_key). Tập key được kiểm ở service.
+
+## V11 — lịch bot, occurrence và delivery
+
+- chat_reminder_rules: BaseEntity UUID/timestamps, conversation_id FK conversations, project_id FK projects, created_by/updated_by FK users, spec JSONB, state VARCHAR(16), revision INTEGER, version BIGINT, client_request_id UUID, request_hash VARCHAR(64). Unique(conversation_id,created_by,client_request_id); index conversation/created_at.
+- chat_reminder_occurrences: rule_id FK rules, conversation_id FK conversations, revision, event_at/send_at TIMESTAMPTZ, timezone VARCHAR(80), utc_offset VARCHAR(10), ambiguous_time BOOLEAN, state VARCHAR(16), message_id FK messages, sent_at, reason VARCHAR(200), BaseEntity. Unique(rule_id,revision,event_at), partial index send_at/id cho PENDING, index rule/event_at.
+- messages: sender_id nullable; bot_occurrence_id UUID unique FK occurrences; bot_event JSONB. CHECK USER phải có sender và không có payload bot; BOT_EVENT phải không có sender và có occurrence/payload. Dữ liệu USER cũ giữ nguyên.
+- chat_reminder_deliveries: occurrence_id/user_id/notification_id là FK; unique occurrence/user. state/ws_state/push_state VARCHAR(16), attempts INTEGER, next_attempt_at/lease_until TIMESTAMPTZ, lease_token UUID, last_error VARCHAR(200), BaseEntity. Partial index cho PENDING/RETRY/PROCESSING. Token lease bảo vệ write sau network khỏi worker cũ.
+
+Rule/occurrence/delivery là entity trong module chat/reminder. Lưu DB dùng PostgreSQL transaction, không thêm Redis/queue. Không sửa V1–V10 đã commit.

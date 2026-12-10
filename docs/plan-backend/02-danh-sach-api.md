@@ -251,3 +251,20 @@ và diễn giải `status=`, `role=`, `assignees=`. Bản ghi cũ thiếu tên d
 | GET /conversations/{id}/media?kind=&page=&size= | IMAGE/FILE/LINK, size 1–100 | Page<File DTO> với IMAGE/FILE, Page<Message DTO> với LINK |
 
 Conversation bổ sung canSend/sendBlockedReason/muted; Message bổ sung kind (USER), senderAvatarUrl, attachments và reactions. Nội dung 0–4000 ký tự, bắt buộc text hoặc 1–10 tệp. DIRECT tạo/gửi cần dự án chung hiện tại, kể cả STOMP. Thiếu quan hệ trả DIRECT_COMMON_PROJECT_REQUIRED (403). Lịch sử vẫn đọc được theo membership DIRECT. Idempotency key sai body/sender trả IDEMPOTENCY_KEY_REUSED (409); tệp sai scope/owner/đã dùng trả MESSAGE_ATTACHMENT_INVALID (400); emoji sai trả REACTION_INVALID (400). Read cursor tiến đơn điệu; app mới gửi cả before và beforeId. Event reaction có envelope eventType/conversationId/resourceId/payload/occurredAt trên topic conversations.{id}.events.
+
+### Bot lịch sự kiện trong kênh GROUP — V11
+
+| Method/path | Quyền | Input/kết quả |
+|---|---|---|
+| GET /conversations/{id}/reminders | Member mọi role | Reminder DTO[] có spec/state/revision/version, pending/sent/skipped/cancelled count, nextSendAt |
+| POST /conversations/{id}/reminders/preview | ADMIN+ | Spec → spec chuẩn hóa, total, occurrences[{eventAt,sendAt,offset,ambiguousTime}] |
+| POST /conversations/{id}/reminders | ADMIN+ | Spec + clientRequestId → 201 Reminder DTO, retry cùng body/id trả cùng rule |
+| PATCH /conversations/{id}/reminders/{ruleId} | ADMIN+ | Spec đầy đủ + version → revision mới, hủy pending cũ |
+| PATCH /conversations/{id}/reminders/{ruleId}/state | ADMIN+ | {state:ACTIVE/PAUSED/CANCELLED,version} |
+| GET /conversations/{id}/reminders/{ruleId}/occurrences?page=&size= | ADMIN+ | Page occurrence, timezone/offset bất biến theo revision và delivery states |
+
+Spec gồm title/body/eventUrl?/timezone/recurrenceType (ONCE,WEEKLY)/startDate (YYYY-MM-DD)/eventTime (HH:mm)/weekdays (ISO 1–7)/weekCount (1–52)/leadMinutes (0,5,15,30,60). Quy tắc một lần chuẩn hóa weekdays=[] và weekCount=1. Timestamp response là UTC Instant, ngày/giờ input theo timezone. Preview không ghi dữ liệu. Hỗ trợ năm 1–9999; mốc nhắc đầu ở tương lai.
+
+Message DTO bổ sung botEvent={eventTitle,eventBody,eventUrl,eventAt,timezone,ruleId,occurrenceId}, kind=BOT_EVENT, senderId=null, senderName=Trợ lý lịch. Chỉ worker nội bộ tạo loại này; user không thể truyền kind/sender/botEvent trong send request. Notification type mới CHAT_EVENT_REMINDER, refType=CONVERSATION. Lỗi CHAT_REMINDER_INVALID (400), CHAT_REMINDER_NOT_FOUND (404), RESOURCE_VERSION_CONFLICT (409), IDEMPOTENCY_KEY_REUSED (409); quyền project vẫn dùng PROJECT_FORBIDDEN (403).
+
+Các mutation rule phát envelope REMINDER_CHANGED sau commit qua /topic/conversations.{id}.events. App chỉ đăng ký ở màn có focus, refetch danh sách/lịch sử; editor giữ snapshot version đến khi xử lý conflict rõ ràng. History tin nhắn và lastMessage đều tie-break bằng id khi createdAt bằng nhau.

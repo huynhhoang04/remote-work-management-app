@@ -64,6 +64,7 @@ public class ChatService {
     private final AuditService auditService;
     private final com.example.remoteapp.file.FileService fileService;
     private final ReactionStore reactions;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -83,7 +84,7 @@ public class ChatService {
                        MessageRepository messageRepository, ProjectService projectService,
                        ProjectPermissionService permissionService, UserService userService,
                        NotificationService notificationService,
-                       SimpMessagingTemplate messagingTemplate, AuditService auditService, com.example.remoteapp.file.FileService fileService, ReactionStore reactions) {
+                       SimpMessagingTemplate messagingTemplate, AuditService auditService, com.example.remoteapp.file.FileService fileService, ReactionStore reactions, org.springframework.context.ApplicationEventPublisher events) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
@@ -95,6 +96,7 @@ public class ChatService {
         this.auditService = auditService;
         this.fileService = fileService;
         this.reactions = reactions;
+        this.events = events;
     }
 
     /**
@@ -190,6 +192,7 @@ public class ChatService {
         }
         conversation.setDeletedAt(Instant.now());
         saveChannel(conversation);
+        events.publishEvent(new ConversationDeletedEvent(conversationId));
         auditService.record(actorId, conversation.getProjectId(), AuditAction.CHANNEL_DELETED, "CHANNEL", conversationId, "name=" + conversation.getName());
     }
 
@@ -294,7 +297,7 @@ public class ChatService {
         List<Message> chronological = new ArrayList<>(messages);
         Collections.reverse(chronological);
         Map<UUID, String> names = userService.namesByIds(chronological.stream()
-                .map(Message::getSenderId).collect(Collectors.toCollection(LinkedHashSet::new)));
+                .map(Message::getSenderId).filter(java.util.Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new)));
         return chronological.stream().map(message -> toMessage(message, names)).toList();
     }
 
@@ -571,11 +574,11 @@ public class ChatService {
     private ConversationResponse toConversationResponse(Conversation conversation, UUID actorId,
                                                         String name, ConversationMember member) {
         Message last = messageRepository
-                .findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(conversation.getId())
+                .findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(conversation.getId())
                 .orElse(null);
         long unread = unreadCount(conversation.getId(), actorId, member);
         MessageResponse lastMessage = last == null ? null : toMessage(last,
-                userService.namesByIds(Set.of(last.getSenderId())));
+                userService.namesByIds(senderIds(last)));
         return new ConversationResponse(conversation.getId(), conversation.getType().name(),
                 conversation.getProjectId(), name,
                 member == null ? null : member.getLastReadMessageId(), unread, lastMessage,
@@ -617,10 +620,46 @@ public class ChatService {
      */
     private MessageResponse toMessage(Message message, Map<UUID, String> names) {
         return new MessageResponse(message.getId(), message.getConversationId(),
-                message.getSenderId(), names.getOrDefault(message.getSenderId(), ""),
+                message.getSenderId(), "BOT_EVENT".equals(message.getKind()) ? "Trợ lý lịch" : names.getOrDefault(message.getSenderId(), ""),
                 message.getContent(), message.getReplyToId(), message.getClientMessageId(),
                 message.getCreatedAt(), message.getKind(), userService.avatarUrl(message.getSenderId()),
-                fileService.listByMessage(message.getId()), reactions.list(message.getId()));
+                fileService.listByMessage(message.getId()), reactions.list(message.getId()), message.getBotEvent());
+    }
+
+    private Set<UUID> senderIds(Message message) { return message.getSenderId() == null ? Set.of() : Set.of(message.getSenderId()); }
+
+    /** Append nội bộ, bot không có user giả và không nhận kind/payload từ REST/STOMP.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional
+    public MessageResponse appendBotEvent(UUID conversationId, com.example.remoteapp.chat.dto.BotEventPayload payload) {
+        Conversation channel = conversationRepository.findByIdAndDeletedAtIsNull(conversationId)
+            .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy kênh"));
+        if (channel.getType() != ConversationType.GROUP) throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Bot chỉ gửi vào kênh dự án");
+        permissionService.requireProject(channel.getProjectId());
+        Message existing = messageRepository.findByBotOccurrenceId(payload.occurrenceId()).orElse(null);
+        if (existing != null) return toMessage(existing, Map.of());
+        Message message = new Message();
+        message.setConversationId(conversationId); message.setKind("BOT_EVENT"); message.setBotOccurrenceId(payload.occurrenceId()); message.setBotEvent(payload);
+        String fallback = payload.eventTitle() + "\n" + payload.eventBody() + "\n" + payload.eventAt().atZone(java.time.ZoneId.of(payload.timezone()))
+                + (payload.eventUrl() == null ? "" : "\n" + payload.eventUrl());
+        message.setContent(fallback.substring(0, Math.min(4000, fallback.length())));
+        messageRepository.saveAndFlush(message);
+        return toMessage(message, Map.of());
+    }
+
+    /** Snapshot cho delivery worker, không phải endpoint người dùng.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional(readOnly=true)
+    public MessageResponse botMessage(UUID messageId) {
+        Message message = messageRepository.findByIdAndDeletedAtIsNull(messageId).filter(item -> "BOT_EVENT".equals(item.getKind()))
+            .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND, "Không tìm thấy tin bot"));
+        return toMessage(message, Map.of());
+    }
+
+    /** External delivery chạy sau transaction tạo message, ném lỗi để retry bền vững.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    public void publishBotMessage(MessageResponse message) {
+        messagingTemplate.convertAndSend(TOPIC_PREFIX + message.conversationId(), message);
     }
 
     private boolean canSend(Conversation conversation, UUID actorId) {
@@ -699,7 +738,7 @@ public class ChatService {
     public org.springframework.data.domain.Page<MessageResponse> links(UUID conversationId, UUID actorId, Pageable pageable) {
         requireReadable(findConversation(conversationId), actorId);
         return messageRepository.links(conversationId, pageable).map(message -> toMessage(message,
-            userService.namesByIds(Set.of(message.getSenderId()))));
+            userService.namesByIds(senderIds(message))));
     }
 
     /**

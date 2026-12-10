@@ -308,3 +308,14 @@ Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa ta
 
 > **Trạng thái:** cả 6 bước đã hoàn thành. Bàn giao chi tiết (file map, 65 route, 74 test):
 > `docs/plan-backend/04-tong-ket-trien-khai-backend.md`.
+
+### F3. Bot nhắc sự kiện theo lịch (triển khai V11, 10/12/2026)
+
+- OWNER/ADMIN cấu hình trong GROUP. Mọi thành viên đọc danh sách rule; lịch sử chi tiết delivery dành cho ADMIN+. DIRECT không hỗ trợ bot. Mỗi rule có tiêu đề 1–200, nội dung 1–3000, link HTTPS tùy chọn tối đa 2000, timezone IANA, ngày và giờ phút, ONCE/WEEKLY, weekday ISO 1–7, số tuần 1–52, lead 0/5/15/30/60.
+- ReminderCalculator dùng Clock và một thuật toán cho preview/lưu. Tuần bắt đầu thứ Hai, bỏ các ngày trước startDate ở tuần đầu, kết thúc trước thứ Hai sau weekCount tuần. Tối đa 364 occurrence. Giờ DST không tồn tại bị chặn; giờ lặp chọn offset sớm và trả ambiguousTime. Lần gửi đầu phải ở tương lai; retry create kiểm receipt trước điều kiện này.
+- Create cần clientRequestId, khóa conversation để serialize hai request đầu, hash spec đã trim/sort và unique conversation/createdBy/requestId. Update/state cần version. Sửa tạo revision mới, hủy các PENDING cũ, giữ SENT/SKIPPED/CANCELLED và payload message đã gửi. CANCELLED là trạng thái kết thúc; COMPLETED có thể sửa thành lịch tương lai mới.
+- Worker khóa rule bằng SKIP LOCKED rồi occurrence, kiểm lại revision/state/kênh/project. Trong một transaction tạo message BOT_EVENT (sender null), notification center dedupe occurrence/user và delivery row; sau đó cập nhật SENT. Lỗi giữa chừng rollback cả card và notification. Unique bot_occurrence_id bảo vệ một card cho mỗi occurrence.
+- Grace mặc định 15 phút; lead lớn hơn 0 chỉ gửi khi giờ sự kiện chưa qua. Lead 0 cho gửi trong grace dù thời điểm sự kiện vừa qua. Quá giới hạn thành SKIPPED kèm lý do. Hết PENDING chuyển rule COMPLETED. PAUSED không phát sinh message, resume giữ ngày kết thúc ban đầu.
+- Delivery worker claim bằng lease 120 giây có token; network chạy ngoài transaction. Ghi WS/push riêng, retry tối đa 3 lần với backoff 1/5 phút; lease token chặn worker cũ ghi đè retry mới. FCM lỗi tạm thời được ném ra cổng pushReliable để retry; no-op/mute/không có token thành SUPPRESSED. Bản ghi DB là nguồn sự thật; crash sau khi FCM nhận có thể khiến push được giao lại, payload có notificationId/occurrenceId cho dedupe.
+- Sự kiện Spring nội bộ sau commit xóa project/channel gọi lifecycle service để hủy cả lịch PAUSED. Không dùng broker. Worker vẫn kiểm resource hiện tại trước khi append và trước external delivery. Thành viên mới ở thời điểm gửi được tính theo membership hiện tại, không mượn quyền của người tạo đã rời.
+- Cấu hình CHAT_REMINDER_ENABLED, INTERVAL_MS, INITIAL_DELAY_MS, BATCH_SIZE, LATE_GRACE_MINUTES có mặc định trong application.yml. Hosting phải chạy thì scheduler mới quét; xem runbook deploy về Render free và SKIPPED.

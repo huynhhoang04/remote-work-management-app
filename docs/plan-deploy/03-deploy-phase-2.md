@@ -230,3 +230,11 @@ Sau đó mở Supabase → Storage → bucket `remoteapp-uploads`, phải thấy
 - [ ] Upload file qua API → object xuất hiện trên Supabase → download lại được.
 - [ ] Gán task → notification center có bản ghi.
 - [ ] Không có secret trong repo (`git grep` không thấy key).
+
+## Bot lịch sự kiện — V11
+
+Deploy sau CI tự chạy migration V11; app cũ vẫn đọc được text fallback. Biến mặc định: CHAT_REMINDER_ENABLED=true, CHAT_REMINDER_INTERVAL_MS=30000, CHAT_REMINDER_INITIAL_DELAY_MS=60000, CHAT_REMINDER_BATCH_SIZE=50, CHAT_REMINDER_LATE_GRACE_MINUTES=15. FCM_ENABLED=false vẫn tạo card/notification center, delivery push SUPPRESSED. Không cần service ngoài mới.
+
+Kiểm deploy: OpenAPI có /conversations/{id}/reminders; tạo lịch một lần trên kênh QA với giờ ít nhất 1–2 phút tới, kiểm card BOT_EVENT và lịch sử SENT, center không trùng khi refresh/retry. Thử pause/resume, finite weekly preview, xóa kênh QA; dùng fixture riêng và dọn dự án sau test. Integration PostgreSQL kiểm cạnh tranh/rollback/grace/lease/retry.
+
+Render free có thể ngủ khi không có truy cập; scheduler chỉ chạy khi process thức. Sau restart các lần quá grace thành SKIPPED, không gửi dồn thông báo cũ. Nếu cần đúng giờ cả lúc vắng truy cập, chạy cùng ứng dụng trên hosting luôn hoạt động; việc thay gói/chi phí là quyết định vận hành riêng. Không tự thêm cron bên ngoài để giữ server thức. Rollback app mobile được, DB migration không đảo ngược và không sửa migration đã chạy; backend rollback phải còn đọc được schema mở rộng và không phát sinh BOT_EVENT sai constraint.

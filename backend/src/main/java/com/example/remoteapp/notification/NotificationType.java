@@ -12,5 +12,6 @@ public enum NotificationType {
     REMIND_1D,
     REMIND_1H,
     OVERDUE,
-    MESSAGE
+    MESSAGE,
+    CHAT_EVENT_REMINDER
 }

@@ -14,6 +14,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    Optional<Message> findByBotOccurrenceId(UUID occurrenceId);
+
     /** Cursor ổn định với các tin có cùng timestamp.
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     @org.springframework.data.jpa.repository.Query(value = "select * from messages where conversation_id=:conversation and deleted_at is null "
@@ -87,7 +90,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
      * @return tin mới nhất nếu có
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
-    Optional<Message> findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+    Optional<Message> findFirstByConversationIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
             UUID conversationId);
 
     /**
@@ -98,6 +101,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
      * @return số tin chưa đọc
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1
      */
+    @org.springframework.data.jpa.repository.Query("select count(m) from Message m where m.conversationId=?1 and m.deletedAt is null and (m.senderId is null or m.senderId<>?2)")
     long countByConversationIdAndSenderIdNot(UUID conversationId, UUID senderId);
 
     /**

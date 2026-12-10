@@ -5,6 +5,7 @@
 export const STR = {
   appName: 'RemoteApp',
   navigation: {
+    calendarShort: 'Lịch',
     home: 'Trang chủ', deadlines: 'Lịch deadline', personal: 'Cá nhân',
     openMenu: 'Mở danh sách dự án', closeMenu: 'Đóng danh sách dự án',
     recentChats: 'Trò chuyện gần đây', allChats: 'Tin nhắn cá nhân',
@@ -295,11 +296,13 @@ export const STR = {
       REMIND_1H: 'Nhắc hạn còn 1 giờ',
       OVERDUE: 'Công việc quá hạn',
       MESSAGE: 'Tin nhắn mới',
+      CHAT_EVENT_REMINDER: 'Nhắc lịch sự kiện',
     } as Record<string, string>,
   },
 
   chat: {
     botName: 'Trợ lý nhắc lịch',
+    copied: 'Đã sao chép tin nhắn',
     commonProjectRequired: 'Bạn cần có dự án chung để gửi tin nhắn',
     candidateSearch: 'Tìm tên hoặc dự án chung',
     candidateHint: 'Chọn một đồng đội có dự án chung để bắt đầu chat cá nhân.',
@@ -343,6 +346,29 @@ export const STR = {
     deleteConfirm: 'Xoá tin nhắn này?',
   },
 
+  bot: {
+    weeks: 'tuần', ruleMissing: 'Không tìm thấy lịch trong kênh này.',
+    chooseWeekday: 'Chọn ít nhất một ngày trong tuần.', invalidField: 'Kiểm tra nội dung và giới hạn của trường này.',
+    httpsOnly: 'Nhập liên kết HTTPS hợp lệ hoặc để trống.', invalidTimezone: 'Nhập múi giờ IANA hợp lệ, ví dụ Asia/Ho_Chi_Minh.',
+    invalidWeeks: 'Số tuần phải là số nguyên từ 1 đến 52.', earlierOffset: 'Giờ mùa hè bị lặp: dùng offset sớm hơn ở trên.',
+    title: 'Lịch thông báo', newRule: 'Tạo lịch thông báo', editRule: 'Sửa lịch thông báo',
+    intro: 'Bot gửi lời nhắc vào kênh này theo ngày và giờ bạn chọn.',
+    titleLabel: 'Tên sự kiện', bodyLabel: 'Nội dung thông báo', urlLabel: 'Liên kết họp (HTTPS, tùy chọn)',
+    timezone: 'Múi giờ', startDate: 'Ngày bắt đầu', eventTime: 'Giờ sự kiện',
+    once: 'Một lần', weekly: 'Hàng tuần', weekdays: 'Những ngày trong tuần', weekCount: 'Số tuần (1–52)',
+    leadMinutes: 'Nhắc trước', atEvent: 'Đúng giờ', minutes: 'phút', preview: 'Xem trước lịch gửi',
+    total: 'Tổng số lần', next: 'Lần nhắc tiếp theo', eventAt: 'Giờ sự kiện', sendAt: 'Bot gửi lúc',
+    lastOccurrence: 'Lần cuối', paused: 'Tạm dừng', resume: 'Tiếp tục', cancel: 'Hủy lịch',
+    cancelConfirm: 'Hủy những lần nhắc chưa gửi? Các thông báo đã gửi vẫn được giữ lại.',
+    empty: 'Chưa có lịch thông báo', viewHistory: 'Lịch sử gửi', noHistory: 'Chưa có lần gửi nào',
+    openLink: 'Mở liên kết', system: 'BOT', finiteHint: 'Tuần bắt đầu thứ Hai. Tuần đầu chỉ tính các ngày từ ngày bắt đầu.',
+    sent: 'Đã gửi', skipped: 'Bỏ lỡ', pending: 'Chưa gửi', cancelled: 'Đã hủy', revision: 'Phiên bản lịch',
+    loadingPreview: 'Đang tính lịch gửi…', changedPreview: 'Hãy xem lại lịch gửi trước khi lưu.',
+    versionConflict: 'Lịch vừa được người khác thay đổi. Dữ liệu mới đã tải, nội dung bạn nhập được giữ lại để xem lại.',
+    states: { ACTIVE: 'Đang hoạt động', PAUSED: 'Tạm dừng', CANCELLED: 'Đã hủy', COMPLETED: 'Đã kết thúc' },
+    deliveryFailure: 'Có lần giao thông báo chưa thành công', timezoneHint: 'Ngày và giờ được hiểu theo múi giờ của lịch.',
+  },
+
   projectsExtra: {
     overview: 'Tổng quan',
     tasksShortcut: 'Bảng công việc',
@@ -373,6 +399,9 @@ export const STR = {
     CHANNEL_CREATED: 'Tạo kênh chat',
     CHANNEL_UPDATED: 'Cập nhật kênh chat',
     CHANNEL_DELETED: 'Xóa kênh chat',
+    CHAT_REMINDER_CREATED: 'Tạo lịch thông báo',
+    CHAT_REMINDER_UPDATED: 'Sửa lịch thông báo',
+    CHAT_REMINDER_STATE_CHANGED: 'Đổi trạng thái lịch thông báo',
     PROJECT_CREATED: 'Tạo dự án',
     PROJECT_UPDATED: 'Cập nhật dự án',
     PROJECT_DELETED: 'Xoá dự án',

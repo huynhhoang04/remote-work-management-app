@@ -25,7 +25,7 @@ export function ConversationMedia({ id, kind }: { id: string; kind: 'IMAGE' | 'F
   const empty = query.data?.pages.every((page) => !page.content.length);
   return <View>
     {empty ? <StateView status="empty" emptyText={STR.chat.contentEmpty} /> : kind === 'LINK' ? links.data?.pages.flatMap((page) => page.content).flatMap((message) => {
-      const urls = [...new Set(message.content.match(/https?:\/\/[^\s<>"']+/gi) ?? [])];
+      const urls = message.botEvent ? (message.botEvent.eventUrl ? [message.botEvent.eventUrl] : []) : [...new Set(message.content.match(/https?:\/\/[^\s<>"']+/gi) ?? [])];
       return urls.map((url) => <List.Item key={`${message.id}-${url}`} title={url} titleNumberOfLines={2} description={message.senderName || STR.chat.botName} left={(props) => <List.Icon {...props} icon="link-variant" />} onPress={() => void open(url)} />);
     }) : files.data?.pages.flatMap((page) => page.content).map((file) => <View key={file.id} style={styles.item}>
       {kind === 'IMAGE' ? <Image source={authImageSource(file.url)} style={styles.image} resizeMode="cover" /> : null}

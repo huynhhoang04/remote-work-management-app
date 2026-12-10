@@ -26,7 +26,7 @@ public class Message extends BaseEntity {
     private UUID conversationId;
 
     /** Người gửi. */
-    @Column(name = "sender_id", nullable = false)
+    @Column(name = "sender_id")
     private UUID senderId;
 
     /** Nội dung (≤ 4000). */
@@ -43,6 +43,13 @@ public class Message extends BaseEntity {
 
     @Column(nullable = false, length = 20)
     private String kind = "USER";
+
+    @Column(name = "bot_occurrence_id")
+    private UUID botOccurrenceId;
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "bot_event", columnDefinition = "jsonb")
+    private com.example.remoteapp.chat.dto.BotEventPayload botEvent;
 
     /** Soft delete. */
     @Column(name = "deleted_at")

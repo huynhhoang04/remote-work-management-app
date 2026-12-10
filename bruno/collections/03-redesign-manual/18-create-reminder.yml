@@ -1,0 +1,52 @@
+info:
+  name: 18 - Create Reminder
+  type: http
+  seq: 18
+  tags:
+  - redesign-manual
+http:
+  method: POST
+  url: '{{baseUrl}}/api/v1/conversations/{{qaConversationId}}/reminders'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "title": "QA weekly meeting",
+        "body": "Cập nhật tiến độ",
+        "eventUrl": "https://zoom.us/j/123",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "recurrenceType": "WEEKLY",
+        "startDate": "{{qaReminderDate}}",
+        "eventTime": "20:00",
+        "weekdays": [
+          1,
+          4
+        ],
+        "weekCount": 6,
+        "leadMinutes": 15,
+        "clientRequestId": "{{qaRequestId}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+  - type: after-response
+    code: |-
+      if (res.status < 300) { bru.setVar("qaRuleId",res.body.id); bru.setVar("qaRuleVersion",res.body.version); }
+  - type: tests
+    code: |-
+      test("HTTP 201", () => expect(res.status).to.equal(201));
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: |-
+  SIDE EFFECT: create-reminder. Chỉ fixture QA local, gửi từng request. Create giữ qaRequestId/body khi retry; đổi mã cho lần tạo mới. State/edit dùng qaRuleVersion hiện tại. Ngày qaReminderDate phải cho mốc nhắc đầu ở tương lai. Lịch theo tuần hữu hạn, xóa dự án QA để dọn sau kiểm thử.

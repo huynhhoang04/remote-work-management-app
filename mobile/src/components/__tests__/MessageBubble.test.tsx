@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 import type { MessageDto } from '../../types/api';
@@ -45,4 +45,15 @@ describe('MessageBubble', () => {
 
     expect(getByText('An')).toBeTruthy();
   });
+  test('card bot không cần senderId và mở đúng liên kết đã cấu hình', async () => {
+    const onUrl=jest.fn();
+    const bot:MessageDto={...message,senderId:null,senderName:'Trợ lý lịch',kind:'BOT_EVENT',replyToId:null,
+      botEvent:{eventTitle:'Họp tuần',eventBody:'Chuẩn bị cập nhật',eventUrl:'https://zoom.us/j/123',eventAt:'2027-01-04T13:00:00Z',timezone:'Asia/Ho_Chi_Minh',ruleId:'rule',occurrenceId:'occ'}};
+    const screen=await renderWithTheme(<MessageBubble message={bot} isMine={false} onUrl={onUrl}/>);
+    expect(screen.getByText('Họp tuần')).toBeTruthy();
+    expect(screen.getByText('BOT')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Mở liên kết'));
+    expect(onUrl).toHaveBeenCalledWith('https://zoom.us/j/123');
+  });
+
 });

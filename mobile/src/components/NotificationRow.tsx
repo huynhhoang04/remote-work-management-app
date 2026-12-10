@@ -13,6 +13,7 @@ const ICONS: Record<string, string> = {
   REMIND_1H: 'clock-alert-outline',
   OVERDUE: 'alert-circle-outline',
   MESSAGE: 'message-text-outline',
+  CHAT_EVENT_REMINDER: 'calendar-clock-outline',
 };
 
 interface Props {

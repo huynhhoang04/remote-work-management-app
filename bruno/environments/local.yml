@@ -82,3 +82,15 @@ variables:
   - name: qaTo
     value: ""
     description: Instant ISO-8601 cuối khoảng QA, khoảng nửa mở.
+  - name: qaReminderDate
+    value: ""
+    description: Ngày bắt đầu YYYY-MM-DD trong tương lai cho preview/lịch bot.
+  - name: qaRuleId
+    value: ""
+    description: UUID rule, được bắt sau create hoặc dán từ GET reminders.
+  - name: qaRuleVersion
+    value: ""
+    description: Version rule hiện tại, bắt từ create/update/state hoặc dán từ GET.
+  - name: qaRuleState
+    value: ""
+    description: ACTIVE, PAUSED hoặc CANCELLED cho thao tác đổi trạng thái lịch bot.

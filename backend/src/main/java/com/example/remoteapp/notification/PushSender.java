@@ -10,6 +10,16 @@ import java.util.Map;
  */
 public interface PushSender {
 
+    /** Cổng tin cậy cho delivery worker; implementation FCM ném lỗi transient để retry.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    default boolean pushReliable(List<String> tokens, String title, String body, Map<String, String> data) {
+        push(tokens, title, body, data);
+        return true;
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    default boolean isEnabled() { return true; }
+
     /**
      * Gửi push tới danh sách FCM token.
      *

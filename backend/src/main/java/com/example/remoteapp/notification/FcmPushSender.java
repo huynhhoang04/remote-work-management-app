@@ -56,8 +56,19 @@ public class FcmPushSender implements PushSender {
      */
     @Override
     public void push(List<String> tokens, String title, String body, Map<String, String> data) {
+        try { pushReliable(tokens, title, body, data); }
+        catch (com.example.remoteapp.common.AppException error) { log.warn("Gửi FCM thất bại, mã {}", error.getErrorCode()); }
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Override public boolean isEnabled() { return messaging != null; }
+
+    /** Retry worker phải phân biệt lỗi tạm thời và token đã bị thu hồi.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Override
+    public boolean pushReliable(List<String> tokens, String title, String body, Map<String, String> data) {
         if (messaging == null || tokens == null || tokens.isEmpty()) {
-            return;
+            return false;
         }
         MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(tokens)
@@ -67,8 +78,13 @@ public class FcmPushSender implements PushSender {
         try {
             BatchResponse response = messaging.sendEachForMulticast(message);
             removeInvalidTokens(tokens, response);
+            boolean transientFailure = response.getResponses().stream().anyMatch(item -> !item.isSuccessful()
+                && (item.getException() == null || (item.getException().getMessagingErrorCode() != MessagingErrorCode.UNREGISTERED
+                    && item.getException().getMessagingErrorCode() != MessagingErrorCode.INVALID_ARGUMENT)));
+            if (transientFailure) throw new com.example.remoteapp.common.AppException(com.example.remoteapp.common.ErrorCode.PUSH_DELIVERY_FAILED, "FCM tạm thời chưa giao được thông báo");
+            return response.getSuccessCount() > 0;
         } catch (FirebaseMessagingException ex) {
-            log.warn("Gửi FCM thất bại: {}", ex.getMessage());
+            throw new com.example.remoteapp.common.AppException(com.example.remoteapp.common.ErrorCode.PUSH_DELIVERY_FAILED, "FCM tạm thời chưa giao được thông báo");
         }
     }
 

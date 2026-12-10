@@ -35,7 +35,7 @@ export function MonthCalendar({ month, selected, markers, onSelect, onMonthChang
         <IconButton icon="chevron-right" accessibilityLabel={STR.navigation.nextMonth} onPress={() => changeMonth(1)} />
       </View>
       <View style={styles.week}>
-        {STR.schedule.weekdays.map((day) => <Text key={day} style={[styles.weekday, { color: theme.colors.onSurfaceVariant }]}>{day}</Text>)}
+        {STR.schedule.weekdays.map((day) => <Text key={day} numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.weekday, { color: theme.colors.onSurfaceVariant }]}>{day}</Text>)}
       </View>
       <View style={styles.grid}>
         {Array.from({ length: dayCount }, (_, index) => {
@@ -58,7 +58,7 @@ export function MonthCalendar({ month, selected, markers, onSelect, onMonthChang
                   backgroundColor: selectedDay ? theme.colors.brandPrimary : theme.colors.navigationSurface,
                   borderColor: today ? theme.colors.link : 'transparent',
                 }]}>
-                  <Text style={{ color: selectedDay ? theme.colors.onBrandPrimary : theme.colors.onSurface, opacity: day.isSame(month, 'month') ? 1 : 0.5 }}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: selectedDay ? theme.colors.onBrandPrimary : theme.colors.onSurface, opacity: day.isSame(month, 'month') ? 1 : 0.5 }}>
                     {day.date()}
                   </Text>
                 </View>

@@ -1,0 +1,49 @@
+info:
+  name: 17 - Preview Reminder
+  type: http
+  seq: 17
+  tags:
+  - redesign-manual
+http:
+  method: POST
+  url: '{{baseUrl}}/api/v1/conversations/{{qaConversationId}}/reminders/preview'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "title": "QA weekly meeting",
+        "body": "Cập nhật tiến độ",
+        "eventUrl": "https://zoom.us/j/123",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "recurrenceType": "WEEKLY",
+        "startDate": "{{qaReminderDate}}",
+        "eventTime": "20:00",
+        "weekdays": [
+          1,
+          4
+        ],
+        "weekCount": 6,
+        "leadMinutes": 15
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const base = bru.getEnvVar("baseUrl");
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection này chỉ dùng backend local QA.");
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+      req.setHeader("Authorization", "Bearer " + token);
+  - type: tests
+    code: 'test("HTTP 200", () => expect(res.status).to.equal(200));
+
+      test("Finite occurrences", () => expect(res.body.total).to.be.within(1,364));'
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: |-
+  READ ONLY: preview/list không ghi dữ liệu. Ngày qaReminderDate phải cho mốc nhắc đầu ở tương lai. Lịch theo tuần hữu hạn, xóa dự án QA để dọn sau kiểm thử.

@@ -20,4 +20,9 @@ public class ConversationPushPolicy {
         return access.canRead(conversationId, userId) && !members.findByConversationIdAndUserId(conversationId, userId)
                 .map(ConversationMember::isMuted).orElse(false);
     }
+
+    /** Mute không chặn WS nhưng mất membership phải chặn cả delivery ngoài DB.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2, §F3 */
+    @Transactional(readOnly=true)
+    public boolean canRead(UUID conversationId, UUID userId) { return access.canRead(conversationId, userId); }
 }

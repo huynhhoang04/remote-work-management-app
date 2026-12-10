@@ -20,6 +20,27 @@ public class ConversationAccessService {
     private final ProjectPermissionService permissions;
     private final ProjectCollaborationService projects;
 
+    /** Khóa kênh cho create idempotent, kiểm role ở resource sở hữu.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional
+    public UUID requireChannelForUpdate(UUID conversationId, UUID actorId, ProjectRole role) {
+        Conversation channel = conversations.findByIdAndDeletedAtIsNull(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy kênh"));
+        if (channel.getType() != ConversationType.GROUP) throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Lịch bot chỉ dùng trong kênh dự án");
+        permissions.requireRole(channel.getProjectId(), actorId, role);
+        return channel.getProjectId();
+    }
+
+    /** Worker không mượn quyền của người tạo đã rời dự án; kiểm kênh/dự án còn hoạt động.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Transactional(readOnly = true)
+    public UUID activeChannelProject(UUID conversationId) {
+        Conversation channel = conversations.findById(conversationId).filter(item -> item.getDeletedAt() == null && item.getType() == ConversationType.GROUP)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND, "Không tìm thấy kênh"));
+        permissions.requireProject(channel.getProjectId());
+        return channel.getProjectId();
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
     public ConversationAccessService(ConversationRepository conversations,
             ConversationMemberRepository members, ProjectPermissionService permissions, ProjectCollaborationService projects) {

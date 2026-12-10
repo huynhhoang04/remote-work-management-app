@@ -17,6 +17,17 @@ import org.springframework.data.repository.query.Param;
  */
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3, §E2 */
+    Optional<Notification> findByDedupeKey(String dedupeKey);
+
+    /** Lưu notification cùng transaction occurrence, unique conflict không làm hỏng transaction.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    @Modifying
+    @Query(value="insert into notifications(id,user_id,type,title,body,ref_type,ref_id,dedupe_key) values (:id,:user,:type,:title,:body,:refType,:refId,:key) on conflict (dedupe_key) where dedupe_key is not null do nothing", nativeQuery=true)
+    void initialize(@Param("id") UUID id, @Param("user") UUID user, @Param("type") String type,
+            @Param("title") String title, @Param("body") String body, @Param("refType") String refType,
+            @Param("refId") UUID refId, @Param("key") String key);
+
     /**
      * Phân trang thông báo của một người (mới nhất trước).
      *

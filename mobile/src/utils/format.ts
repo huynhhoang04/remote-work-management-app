@@ -128,3 +128,10 @@ export function formatChatTime(iso?: string | null): string {
   if (now.isSame(date, 'year')) return date.format('DD/MM');
   return date.format('DD/MM/YYYY');
 }
+
+/** Hiển thị giờ sự kiện theo múi giờ của lịch, độc lập timezone thiết bị. */
+export function formatZonedTime(value: string, timezone: string): string {
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: timezone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(value));
+}

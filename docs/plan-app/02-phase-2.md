@@ -305,3 +305,7 @@ Tin nhắn cùng căn trái với avatar/tên/giờ, reply, tệp/ảnh và reac
 ### Responsive và icon 10/12/2026
 
 Paper dùng `theme/icons.tsx` để render Ionicons outline qua React element (tương thích React Compiler), icon trang trí được ẩn khỏi trợ năng. Drawer được tách thành NavigationDrawer dùng chung cho Modal trượt và sidebar ghim khi rộng từ 960dp. Footer vẫn có 4 điểm đến, ẩn khi mở bàn phím; chữ có thể xuống hàng và header điều chỉnh chiều cao theo fontScale. Cho phép orientation=default, đã có bản APK kiểm trên tablet thật. Bộ lọc board tối đa 55% chiều cao, giữ vùng task khi màn thấp/chữ lớn.
+
+### Bot lịch sự kiện (V11)
+
+Cài đặt GROUP có lối vào Lịch thông báo. Route chat/[id]/reminders liệt kê lịch, reminder dùng chung form tạo/sửa, reminder-history xem lịch sử. Form chọn một lần/hàng tuần, thứ, 1–52 tuần, giờ/múi giờ và mốc nhắc; nút lưu chỉ bật khi preview server còn khớp body hiện tại. Request id giữ khi retry, conflict tải version mới và giữ nội dung nhập. Card BOT_EVENT có title/body/giờ theo timezone/link HTTPS, reply/reaction theo quyền kênh. Badge notification refetch số đếm server để frame delivery lặp không tăng trùng. Chấm/ngày lịch tháng giới hạn font multiplier 1.4 trong lưới 7 cột để ngày hai chữ số không xuống dòng; tiêu đề/agenda/nội dung tiếp tục theo font hệ thống. Footer dùng nhãn Lịch gọn khi chữ lớn, nhãn trợ năng vẫn đầy đủ.

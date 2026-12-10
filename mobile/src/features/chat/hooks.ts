@@ -1,3 +1,6 @@
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { parseStompBody, realtime } from '@/api/ws';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, MessageDto, SendMessagePayload } from '../../types/api';
 import { chatApi } from '../../api/chat';
@@ -136,4 +139,19 @@ export function useChannels(projectId: string) {
 
 export function useConversation(id: string) {
   return useQuery({ queryKey: ['conversation', id], queryFn: () => chatApi.conversation(id), enabled: Boolean(id) });
+}
+
+/** Chỉ nghe sự kiện quản lý khi màn có focus; quyền topic vẫn được backend kiểm lại. */
+export function useReminderEvents(id: string) {
+  const cache = useQueryClient();
+  useFocusEffect(useCallback(() => {
+    if (!id) return;
+    return realtime.subscribe(`/topic/conversations.${id}.events`, (frame) => {
+      const event = parseStompBody<{ eventType: string }>(frame);
+      if (event?.eventType === 'REMINDER_CHANGED') {
+        void cache.invalidateQueries({ queryKey: ['chat-reminders', id] });
+        void cache.invalidateQueries({ queryKey: ['chat-reminder-history', id] });
+      }
+    });
+  }, [cache, id]));
 }

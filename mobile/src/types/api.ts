@@ -276,12 +276,13 @@ export type ConversationType = 'GROUP' | 'DIRECT';
 
 export interface MessageDto {
   kind?: 'USER' | 'BOT_EVENT';
+  botEvent?: BotEventDto | null;
   senderAvatarUrl?: string | null;
   attachments?: FileDto[];
   reactions?: ReactionDto[];
   id: string;
   conversationId: string;
-  senderId: string;
+  senderId: string | null;
   senderName: string;
   content: string;
   replyToId?: string | null;
@@ -335,4 +336,29 @@ export interface AuditLogDto {
   entityId: string;
   metadata?: string | null;
   createdAt: string;
+}
+
+export interface BotEventDto {
+  eventTitle: string; eventBody: string; eventUrl?: string | null;
+  eventAt: string; timezone: string; ruleId: string; occurrenceId: string;
+}
+export interface ReminderSpecDto {
+  title: string; body: string; eventUrl?: string | null; timezone: string;
+  recurrenceType: 'ONCE' | 'WEEKLY'; startDate: string; eventTime: string;
+  weekdays: number[]; weekCount: number; leadMinutes: number;
+}
+export interface ReminderDto {
+  id: string; conversationId: string; spec: ReminderSpecDto; state: 'ACTIVE' | 'PAUSED' | 'CANCELLED' | 'COMPLETED';
+  revision: number; version: number; pendingCount: number; sentCount: number; skippedCount: number; cancelledCount: number;
+  nextSendAt?: string | null; createdAt: string;
+}
+export type ReminderPayload = ReminderSpecDto & { clientRequestId?: string; version?: number };
+export interface ReminderPreviewDto {
+  spec: ReminderSpecDto; total: number;
+  occurrences: { eventAt: string; sendAt: string; offset: string; ambiguousTime: boolean }[];
+}
+export interface ReminderOccurrenceDto {
+  id: string; revision: number; eventAt: string; sendAt: string; timezone: string; offset: string; ambiguousTime: boolean; state: 'PENDING' | 'SENT' | 'SKIPPED' | 'CANCELLED';
+  messageId?: string | null; sentAt?: string | null; reason?: string | null;
+  deliveries: { userId: string; state: string; wsState: string; pushState: string; attempts: number; lastError?: string | null }[];
 }
