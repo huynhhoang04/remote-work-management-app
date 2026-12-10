@@ -167,3 +167,13 @@ Nút bánh răng mở Cài đặt ứng dụng, gồm Tối/Sáng, thông báo p
 Test ít nhất ở 320dp, 360–412dp và tablet, trên cả theme tối/sáng. Kiểm tra font scale tới 200%, TalkBack, focus modal, bàn phím tiếng Việt, Android Back và safe-area/system bar. Footer, composer và nút tạo cần có khoảng đệm từ kích thước đo thực tế.
 
 Drawer và danh sách chat có thể dùng Gesture Handler/Reanimated hiện có. Chỉ bổ sung dependency drawer khi đối chiếu được với Expo đang khóa trong `package-lock.json`. Luồng loading/cold start dùng lại `ServerWakeBanner`, tránh làm mất dữ liệu form khi retry.
+
+## 9. Bổ sung triển khai ngày 10/12/2026
+
+Theo phản hồi mới, bộ biểu tượng điều hướng/hành động chuyển sang Ionicons outline nét bo tròn, dùng renderer chung của Paper, không thêm dependency. Dấu # tiếp tục là ký hiệu văn bản của kênh. Icon trang trí ẩn khỏi cây trợ năng; nút giữ nhãn tiếng Việt.
+
+Drawer trượt 220ms khi mở, 180ms khi đóng, kéo ngược theo ngón tay; Reanimated tôn trọng Reduce Motion hệ thống. Đổi dự án ở rail giữ panel mở để chọn kênh/bảng. Từ 960dp, cùng panel được ghim bên trái rộng 312dp và có thể thu lại bằng nút đóng, mở lại qua menu. Phone có scrim và Back đóng drawer. Footer thu khi bàn phím mở.
+
+Cho phép xoay màn hình qua orientation=default. Bộ lọc bảng giới hạn tối đa 55% chiều cao nội dung và cuộn độc lập để chữ lớn/màn thấp vẫn còn vùng task. Bốn trạng thái có số đếm trước lọc trạng thái; Bảng/Danh sách có nhãn. Task card phẳng, giảm bóng. Home trống là khung thông báo gọn, danh sách được giới hạn chiều rộng đọc.
+
+Màu chữ trạng thái/ưu tiên tách khỏi màu chấm. Đã đo tương phản trên nền chip thực tế ở cả theme, tối thiểu 4.54:1 trong các cặp đã kiểm. Paper primary trên theme tối dùng link sáng để input/nút chữ đọc được; brandPrimary giữ #5865F2 cho nút chính, rail và ngày chọn.

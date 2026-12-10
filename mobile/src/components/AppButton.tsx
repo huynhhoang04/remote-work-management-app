@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Button, useTheme } from 'react-native-paper';
 import { radius } from '../theme/tokens';
+import type { AppTheme } from '../theme/paperTheme';
 
 type Variant = 'primary' | 'outline' | 'danger' | 'text';
 
@@ -20,7 +21,7 @@ interface Props {
  * @reference docs/plan-app/01-phase-1.md §4.2
  */
 export function AppButton({ label, onPress, variant = 'primary', loading = false, disabled = false, icon, style }: Props) {
-  const theme = useTheme();
+  const theme = useTheme<AppTheme>();
 
   const mode = variant === 'outline' ? 'outlined' : variant === 'text' ? 'text' : 'contained';
   const isDanger = variant === 'danger';
@@ -32,8 +33,8 @@ export function AppButton({ label, onPress, variant = 'primary', loading = false
       loading={loading}
       disabled={disabled || loading}
       icon={icon}
-      buttonColor={isDanger ? theme.colors.error : undefined}
-      textColor={isDanger ? theme.colors.onError : undefined}
+      buttonColor={isDanger ? theme.colors.error : variant === 'primary' ? theme.colors.brandPrimary : undefined}
+      textColor={isDanger ? theme.colors.onError : variant === 'primary' ? theme.colors.onBrandPrimary : undefined}
       style={[styles.button, style]}
       contentStyle={styles.content}
       labelStyle={styles.label}

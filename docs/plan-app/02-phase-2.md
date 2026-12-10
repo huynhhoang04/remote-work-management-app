@@ -301,3 +301,7 @@ Khi gỡ người đang thực hiện cần lý do. Task form/transfer giữ cli
 ### Cải tổ chat 09/12/2026
 
 Tin nhắn cùng căn trái với avatar/tên/giờ, reply, tệp/ảnh và reaction. Composer chỉ giữ emoji, dấu cộng và gửi; header mở cài đặt chung. DIRECT picker tìm đồng đội theo tên/dự án chung từ API, chọn một người. Quyền gửi lấy từ canSend/sendBlockedReason; không có nhóm nhỏ. HTTP mutation là đường gửi có ACK, STOMP nhận realtime; request id giữ nguyên khi gửi lại. History dùng cursor thời gian/id. Mark-read chỉ khi focus/foreground/gần cuối; có nút đến cuối khi đọc tin cũ. Cài đặt có mute, tab thành viên/ảnh/liên kết/tệp và quản lý tên/xóa theo vai trò. Media phân trang từ server.
+
+### Responsive và icon 10/12/2026
+
+Paper dùng `theme/icons.tsx` để render Ionicons outline qua React element (tương thích React Compiler), icon trang trí được ẩn khỏi trợ năng. Drawer được tách thành NavigationDrawer dùng chung cho Modal trượt và sidebar ghim khi rộng từ 960dp. Footer vẫn có 4 điểm đến, ẩn khi mở bàn phím; chữ có thể xuống hàng và header điều chỉnh chiều cao theo fontScale. Cho phép orientation=default, đã có bản APK kiểm trên tablet thật. Bộ lọc board tối đa 55% chiều cao, giữ vùng task khi màn thấp/chữ lớn.

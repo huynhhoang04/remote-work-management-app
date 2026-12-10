@@ -17,8 +17,8 @@ export function getPaperTheme(scheme: AppColorScheme): AppTheme {
     colors: {
       ...base.colors,
       ...c,
-      primary: c.primary,
-      onPrimary: c.onPrimary,
+      primary: scheme === 'dark' ? c.link : c.primary,
+      onPrimary: scheme === 'dark' ? c.rail : c.onPrimary,
       primaryContainer: c.primaryContainer,
       onPrimaryContainer: c.onPrimaryContainer,
       secondary: c.accent,

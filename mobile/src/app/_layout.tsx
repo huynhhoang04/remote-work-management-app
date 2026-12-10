@@ -13,6 +13,7 @@ import { RealtimeBridge } from '@/features/notifications/RealtimeBridge';
 import { configureForegroundNotifications } from '@/features/push/push';
 import { queryClient } from '@/store/queryClient';
 import { SessionProvider } from '@/store/session';
+import { paperIconSettings } from '@/theme/icons';
 import { getPaperTheme } from '@/theme/paperTheme';
 import { AppearanceProvider, useAppearance } from '@/store/appearance';
 
@@ -35,7 +36,7 @@ function ThemedApplication() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <PaperProvider theme={theme}>
+        <PaperProvider theme={theme} settings={paperIconSettings}>
           <QueryClientProvider client={queryClient}>
             <SessionProvider>
               <SnackbarProvider>

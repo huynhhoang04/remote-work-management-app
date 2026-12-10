@@ -24,14 +24,14 @@ export function TaskCard({ task, onPress, onLongPress, onTransfer, compact = fal
 
   return (
     <Card
-      mode="elevated"
-      style={[styles.card, compact ? styles.compact : null]}
+      mode="contained"
+      style={[styles.card, { backgroundColor: theme.colors.surfaceVariant }, compact ? styles.compact : null]}
       onPress={() => onPress?.(task)}
       onLongPress={() => onLongPress?.(task)}
       delayLongPress={220}
     >
       <Card.Content style={styles.content}>
-        <Text variant="titleSmall" numberOfLines={2} style={styles.title}>
+        <Text variant="titleMedium" numberOfLines={2} style={styles.title}>
           {task.title}
         </Text>
 

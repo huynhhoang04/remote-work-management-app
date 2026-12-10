@@ -7,7 +7,7 @@ export type AppColorScheme = 'light' | 'dark';
 
 export const colors = {
   light: {
-    primary: '#5865F2', onPrimary: '#FFFFFF', primaryContainer: '#E8EAFD',
+    primary: '#5865F2', brandPrimary: '#5865F2', onBrandPrimary: '#FFFFFF', onPrimary: '#FFFFFF', primaryContainer: '#E8EAFD',
     onPrimaryContainer: '#303A9F', accent: '#4752C4', surface: '#FFFFFF',
     surfaceVariant: '#F2F3F5', onSurface: '#1E1F22', onSurfaceVariant: '#4E5058',
     outline: '#80848E', error: '#B42332', onError: '#FFFFFF', success: '#167348',
@@ -16,7 +16,7 @@ export const colors = {
     link: '#4752C4', warning: '#845900',
   },
   dark: {
-    primary: '#5865F2', onPrimary: '#FFFFFF', primaryContainer: '#353B68',
+    primary: '#5865F2', brandPrimary: '#5865F2', onBrandPrimary: '#FFFFFF', onPrimary: '#FFFFFF', primaryContainer: '#353B68',
     onPrimaryContainer: '#DEE1FF', accent: '#9BA5FF', surface: '#313338',
     surfaceVariant: '#383A40', onSurface: '#F2F3F5', onSurfaceVariant: '#B5BAC1',
     outline: '#6D6F78', error: '#FF8A8A', onError: '#481318', success: '#69D6A0',
@@ -68,5 +68,19 @@ export const typography = {
 /** Kích thước điều hướng, lịch và vùng chạm dùng chung. */
 export const layout = {
   touchTarget: 48, railWidth: 72, footerHeight: 64, drawerMaxWidth: 480,
+  wideBreakpoint: 960, dockedDrawerWidth: 312,
   drawerEdge: 24, avatarSize: 44, calendarRadius: 24, contentMaxWidth: 720,
+} as const;
+
+/** Chuyển động điều hướng, Reanimated tự tôn trọng Reduce Motion hệ thống. */
+export const motion = { drawerOpen: 220, drawerClose: 180 } as const;
+
+/** Màu chữ semantic đã tách khỏi màu chấm để giữ tương phản cả hai theme. */
+export const statusInk = {
+  light: { TODO: '#4752C4', DOING: '#845900', REVIEW: '#6941C6', DONE: '#167348' },
+  dark: { TODO: '#A8AEFF', DOING: '#F3C969', REVIEW: '#C9B4FF', DONE: '#69D6A0' },
+} as const;
+export const priorityInk = {
+  light: { LOW: '#475467', MEDIUM: '#175CD3', HIGH: '#9A3412', URGENT: '#B42332' },
+  dark: { LOW: '#B5BAC1', MEDIUM: '#8DBAFF', HIGH: '#FFB786', URGENT: '#FF9AA2' },
 } as const;

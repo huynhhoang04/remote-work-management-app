@@ -55,10 +55,10 @@ export function MonthCalendar({ month, selected, markers, onSelect, onMonthChang
             >
               <View style={styles.dayContent}>
                 <View style={[styles.number, {
-                  backgroundColor: selectedDay ? theme.colors.primary : theme.colors.navigationSurface,
+                  backgroundColor: selectedDay ? theme.colors.brandPrimary : theme.colors.navigationSurface,
                   borderColor: today ? theme.colors.link : 'transparent',
                 }]}>
-                  <Text style={{ color: selectedDay ? theme.colors.onPrimary : theme.colors.onSurface, opacity: day.isSame(month, 'month') ? 1 : 0.5 }}>
+                  <Text style={{ color: selectedDay ? theme.colors.onBrandPrimary : theme.colors.onSurface, opacity: day.isSame(month, 'month') ? 1 : 0.5 }}>
                     {day.date()}
                   </Text>
                 </View>

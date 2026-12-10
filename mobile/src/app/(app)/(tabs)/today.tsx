@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Surface, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Surface, Text, useTheme } from 'react-native-paper';
 import { normalizeError } from '@/api/errors';
-import { AppButton } from '@/components/AppButton';
 import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
 import { TabHeader } from '@/components/TabHeader';
@@ -11,10 +10,10 @@ import { TaskBriefCard } from '@/components/TaskBriefCard';
 import { useProjects } from '@/features/projects/hooks';
 import { useToday } from '@/features/stats/hooks';
 import { useSession } from '@/store/session';
-import { radius, spacing } from '@/theme/tokens';
-import type { EventBriefDto, TaskBriefDto } from '@/types/api';
+import { layout, radius, spacing } from '@/theme/tokens';
+import type { TaskBriefDto } from '@/types/api';
 import { STR } from '@/utils/constants';
-import { formatDayLabel, formatTime, isOverdue } from '@/utils/format';
+import { formatDayLabel } from '@/utils/format';
 
 /**
  * Tab "Hôm nay": task quá hạn / đến hạn / sắp tới + sự kiện trong ngày.
@@ -35,10 +34,6 @@ export default function TodayScreen() {
 
   const openTask = useCallback((task: TaskBriefDto) => {
     router.push(`/tasks/${task.id}`);
-  }, []);
-
-  const openEvent = useCallback((event: EventBriefDto) => {
-    router.push(`/schedule/${event.id}`);
   }, []);
 
   const onRefresh = useCallback(async () => {
@@ -85,13 +80,10 @@ export default function TodayScreen() {
           }
         >
           {isEmpty ? (
-            <StateView status="empty" icon="weather-sunny" emptyText={STR.navigation.noDeadlines}>
-              <AppButton
-                label={STR.today.openSchedule}
-                icon="calendar-month-outline"
-                onPress={() => router.push('/schedule')}
-              />
-            </StateView>
+            <Surface elevation={0} style={[styles.quiet, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <Text variant="titleSmall" style={styles.quietTitle}>{STR.navigation.noDeadlines}</Text>
+              <Text style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>{STR.navigation.noDeadlinesHint}</Text>
+            </Surface>
           ) : null}
 
           {data && data.overdueTasks.length > 0 ? (
@@ -121,7 +113,7 @@ export default function TodayScreen() {
           ) : null}
 
           {data && data.upcomingTasks.length > 0 ? (
-            <Section title={STR.today.upcoming} color="#F59E0B" count={data.upcomingTasks.length}>
+            <Section title={STR.today.upcoming} color={theme.colors.onSurfaceVariant} count={data.upcomingTasks.length}>
               {data.upcomingTasks.map((task) => (
                 <TaskBriefCard
                   key={task.id}
@@ -171,7 +163,8 @@ function Section({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   skeleton: { paddingTop: spacing.sm },
-  container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' },
+  quiet: { padding: spacing.lg, gap: spacing.sm, borderRadius: radius.lg }, quietTitle: { textAlign: 'center', fontWeight: '700' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   statTile: {
     flexBasis: '47%',

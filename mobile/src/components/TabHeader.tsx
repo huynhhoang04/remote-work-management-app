@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Appbar, Badge, Text, useTheme } from 'react-native-paper';
 import { useAppNavigation } from '@/store/navigation';
 import { STR } from '@/utils/constants';
@@ -22,10 +22,11 @@ interface Props {
 export function TabHeader({ title, subtitle, actions }: Props) {
   const theme = useTheme();
   const navigation = useAppNavigation();
+  const { fontScale } = useWindowDimensions();
 
   return (
     <Appbar.Header
-      style={[styles.header, { backgroundColor: theme.colors.surface }]}
+      style={[styles.header, { backgroundColor: theme.colors.surface, height: Math.max(64, (subtitle ? 46 : 32) * fontScale + spacing.lg) }]}
       statusBarHeight={undefined}
       elevated={false}
     >

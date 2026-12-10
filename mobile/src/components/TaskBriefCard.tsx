@@ -18,7 +18,7 @@ export function TaskBriefCard({ task, projectName, onPress }: Props) {
   const overdue = task.status !== 'DONE' && isOverdue(task.deadline);
 
   return (
-    <Card mode="elevated" style={styles.card} onPress={() => onPress(task)}>
+    <Card mode="contained" style={[styles.card, { backgroundColor: theme.colors.surfaceVariant }]} onPress={() => onPress(task)}>
       <Card.Content style={styles.content}>
         <View style={[styles.stripe, { backgroundColor: overdue ? theme.colors.error : theme.colors.primary }]} />
         <View style={styles.body}>

@@ -227,3 +227,10 @@ Các kết quả này xác nhận baseline source hiện tại. Bộ plan là th
 - Các phần chat nâng cao, bot, profile/push/email và QA cuối tiếp tục theo các giai đoạn phía trên.
 - P09–P11 đã smoke test thành công trên backend deploy: DTO không lộ tiêu đề lịch, chuyển cần lý do, retry cùng id trả lại version cũ, người đang bận vẫn nhận được task.
 - P13–P17 đã có DIRECT kiểm dự án chung, tạo đồng thời không trùng, tệp chat có scope/owner, reply/reaction, mute và media phân trang. Backend qua 116 test; mobile qua TypeScript và 65 test. Đã kiểm kết nối STOMP trên server; app bổ sung refresh trước reconnect. Collection Bruno 03 gồm 15 request thủ công trên local, đã kiểm YAML và cú pháp script. Chưa tuyên bố QA cuối hoàn tất.
+
+## 11. Tiếp tục ngày 10/12/2026
+
+- Theo phản hồi về icon/responsive: đã chuyển Paper sang renderer Ionicons outline thống nhất, thêm drawer trượt/drag-close, giữ panel khi chọn dự án và dùng cùng panel ghim/thu trên tablet từ 960dp.
+- APK debug cho phép xoay đã build thành công và cài cập nhật trên SM-X110, giữ phiên đăng nhập. Đã xác nhận tablet ngang có sidebar bên trái và nội dung bên phải; màn hẹp 360/320dp vẫn truy cập footer. Kiểm tra chữ 200% phát hiện footer/header cần nới theo nội dung, đã sửa và tiếp tục kiểm lại.
+- Bảng có 4 bộ lọc trạng thái/số lượng, Bảng/Danh sách có nhãn, breadcrumb dự án/bảng; phần điều khiển cuộn độc lập trên màn thấp. Task card phẳng; Home trống dùng khung ngắn. Đã đo màu chữ chip trên nền thật, các cặp được kiểm đều từ 4.54:1 trở lên.
+- Mobile sau các thay đổi này qua TypeScript và 65 test. Bot lịch hữu hạn đang triển khai, chưa nghiệm thu bot/profile/email/push toàn app và QA cuối.
