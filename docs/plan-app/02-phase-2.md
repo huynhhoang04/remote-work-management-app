@@ -332,3 +332,10 @@ MonthCalendar chia thành từng hàng 7 cell `flex:1`, không dùng phần tră
 Native Stack đặt statusBarStyle theo theme để thanh trạng thái đổi ngay cùng Tối/Sáng. Chip lịch mở rộng vùng chạm dọc; switch mute có accessibilityLabel. StateView đo phần nội dung và tự cuộn khi khu vực hiển thị không đủ, tránh đè bộ lọc/CTA ở màn 320dp chữ 200%; bảng rỗng dùng một CTA thay vì thêm FAB chồng lên.
 
 ProjectInviteDialog tự sở hữu Portal và được mount ngoài Portal của trang dự án. Hook snackbar/query được đọc trước khi render qua Portal, tránh mất context và crash release. Regression test mở dialog từ ProjectDetailScreen bằng Paper Portal thật, chuyển tab email và kiểm email trống. Không mock Portal hay SnackbarProvider trong test này.
+
+
+### Hoàn thiện drawer và cấu hình push Android
+
+Khi chọn project/DM trong rail của drawer phone, panel đổi ngay; route native stack được thực hiện sau khi Modal đóng (X, scrim, swipe hoặc Back). Nếu chọn kênh/bảng cụ thể thì mở thẳng resource đó, không để route project chờ ghi đè. Khi xoay sang tablet rộng, áp dụng project đang chọn và ghim sidebar. Footer giữ trạng thái mục cha ở trang con (project/task/chat thuộc Home; profile/settings/lịch cá nhân/thống kê cá nhân thuộc Cá nhân).
+
+Firebase Android client config là `mobile/google-services.json` cục bộ, nhận từ Firebase project; `app.config.js` chỉ bật khi file có mặt. Service account chỉ cho backend. Mô tả push không bị giới hạn 5 dòng khi font lớn, switch đặt gần nhãn để dễ thao tác.

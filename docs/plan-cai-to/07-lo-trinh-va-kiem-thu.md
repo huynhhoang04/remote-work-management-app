@@ -265,3 +265,12 @@ G6 chốt trước push: `./mvnw test` **143/143**, Docker không skip; `npx tsc
 - G6 `2685775`: Backend CI 48473192090 và Mobile CI 48473192048 xanh. OpenAPI Render có profile/push/email routes; smoke tài khoản QA riêng đã kiểm PATCH giữ/xóa profile, createdAt và preference push lưu/khôi phục.
 - Release arm64 đã build/cài giữ phiên trên SM-X110; khởi chạy không có adb reverse/Metro. Bản cài cuối đang cập nhật các sửa lỗi QA trên. Không upload APK tới dịch vụ kiểm tra bên ngoài.
 - Native Firebase Android: workspace chưa có `google-services.json` và app.json chưa trỏ file. Đã hỏi đường dẫn để kiểm push thật khi app đóng; center/WS và preference vẫn kiểm được. SMTP chỉ dùng mock/Mailpit cho test, không gửi thư tới người thật.
+
+
+### Cập nhật Firebase và drawer sau QA
+
+Người dùng đã cung cấp service account base64. Đã xác định đây là khóa backend, đăng ký Android app `com.example.remoteapp` trong cùng Firebase project và tải client config riêng vào file gitignore. `app.config.js` bật cấu hình khi có file, giữ chế độ không có config cho clone/CI. Native Gradle đã chạy processReleaseGoogleServices, có google_app_id/gcm_defaultSenderId/google_api_key; không ghi giá trị khóa vào tài liệu/Git.
+
+Drawer phone đã sửa để chọn rail giữ panel, đóng panel mới điều hướng project/DM; chọn kênh/bảng thì ưu tiên resource cụ thể. Footer trang con giữ mục cha. Mô tả push không cắt ở font lớn, switch nằm cạnh nhãn. Typecheck + **79 mobile tests/19 suites** và **144 backend tests** tiếp tục xanh.
+
+Đang build/cài APK Firebase và kiểm push background; trạng thái FCM_ENABLED/credential trên Render đã được hỏi để xác nhận (Blueprint mặc định false). Build native đầu chạm Metaspace; retry dùng heap 3 GiB, metaspace 1 GiB và 2 workers, không đổi cấu hình hạ tầng.

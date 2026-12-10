@@ -247,3 +247,21 @@ CI chạy Flyway V1–V13 + Hibernate validate trên PostgreSQL 16. Deploy addit
 Email dùng `MAIL_HOST/PORT/USERNAME/PASSWORD/SMTP_AUTH/SMTP_STARTTLS/FROM` hiện có. `EMAIL_INVITE_ENABLED=true`, `EMAIL_INVITE_INTERVAL_MS=15000`, `EMAIL_INVITE_INITIAL_DELAY_MS=30000` mặc định. Tắt flag dừng gửi, giữ PENDING trong DB. SMTP connect/read/write timeout 10s. Kiểm thử thực hiện bằng Mailpit hoặc mock, không nhập email thật vào fixture. Nếu production chưa cấu hình SMTP thì job FAILED hiển thị trong app; cần cấu hình SMTP hợp lệ để thư ra ngoài.
 
 SENT chỉ xác nhận SMTP chấp nhận. Crash lúc SENDING/lease quá 120s dẫn tới FAILED chưa xác nhận, ADMIN có thể resend cùng mã. Không tự phát lại email có kết quả chưa rõ. `pushEnabled=false` không xóa notification center; FCM vẫn no-op nếu chưa cấu hình/FCM_ENABLED=false. Thiết bị thiếu Firebase native config vẫn đọc center/WS, không coi đó là bằng chứng FCM thực tế đã chạy.
+
+
+### Android Firebase client config sau cải tổ (10/12/2026)
+
+Backend dùng service account base64 qua `FCM_CREDENTIALS_BASE64` và `FCM_ENABLED=true`. Khóa chứa `private_key` chỉ ở môi trường backend, không đưa vào mobile/APK/Git. Android cần **file khác**: Project settings → Your apps → Android package `com.example.remoteapp` → tải `google-services.json` và đặt tại `mobile/google-services.json` (đã gitignore).
+
+`mobile/app.config.js` tự bật googleServicesFile khi file client có mặt. Thiếu file vẫn prebuild/typecheck/test được theo chế độ center/WS; không coi đó là push Android thực tế. Khi thêm/đổi client config, chạy `npx expo prebuild --platform android --no-install` rồi build/cài lại APK; thay file không có tác dụng qua Metro reload. Nếu prebuild xóa native output, cấu hình lại Android SDK local.properties ở máy build.
+
+Project Firebase cung cấp trong đợt QA đã được đăng ký app Android đúng package và lấy client config; không lưu nội dung khóa vào tài liệu. Trạng thái push thực tế cần được xác minh bằng bot gửi vào dự án QA riêng trong khi app ở background, OS granted, account pushEnabled=true và backend đã bật FCM. Android force-stop từ Settings chặn nhận push tới khi người dùng mở lại app; kiểm thử background dùng Home, không force-stop.
+
+
+Nếu Gradle báo `OutOfMemoryError: Metaspace` khi build native release, dừng đúng daemon của project bị lỗi rồi chạy lại với giới hạn workers và bộ nhớ phù hợp máy build, ví dụ:
+
+```bash
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1024m' --max-workers=2
+```
+
+Giữ credential file ngoài Git; `git check-ignore mobile/google-services.json` phải khớp trước khi stage code. Bản APK dùng để QA ký bằng debug keystore theo cấu hình Expo local hiện có, chưa phải signing key phát hành Play Store.

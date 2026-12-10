@@ -341,3 +341,5 @@ Phạm vi này được mở lại theo `docs/plan-cai-to/README.md`; mã mời 
 - Sau crash lúc SMTP đang gửi, lease hết chuyển FAILED với kết quả chưa xác nhận. Không tự gửi lại trường hợp không chắc chắn (SMTP không có exactly-once); ADMIN chủ động resend cùng mã sau cooldown. Job PENDING còn nguyên sau restart được tiếp tục. SMTP có timeout connect/read/write 10s.
 - Join khóa project trước đọc invite bằng projection projectId, cùng khóa với revoke để không đọc trạng thái revoke cũ; join lặp trả vai trò thật hiện tại (OWNER/ADMIN/MEMBER/VIEWER).
 - Kiểm thử SMTP dùng mock/Mailpit local; không phát thư thử tới người thật. Link mới `remoteapp://projects/join?code=...`; alias `remoteapp://join?code=...` tiếp tục nhận. Mobile giữ mã hợp lệ trong SecureStore qua đăng nhập/khởi động, chỉ tự đi tới form xác nhận; có Bỏ qua lời mời để xóa mã chờ.
+
+Thông báo validation DTO của profile, push preference, lời mời email và lịch bot dùng tiếng Việt, đồng nhất với lỗi nghiệp vụ service.

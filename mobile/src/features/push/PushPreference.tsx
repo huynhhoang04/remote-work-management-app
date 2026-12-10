@@ -53,9 +53,9 @@ export function PushPreference() {
   const { preferences, update, permission, toggle, requesting } = usePushPreference();
   if (preferences.isError) return <StateView status="error" errorText={normalizeError(preferences.error).message} onRetry={() => preferences.refetch()} />;
   return <View style={{ gap: spacing.sm }}>
-    <List.Item title={STR.account.push} titleNumberOfLines={3} description={STR.account.pushHint} descriptionNumberOfLines={5}
+    <List.Item title={STR.account.push} titleNumberOfLines={3} description={STR.account.pushHint} descriptionNumberOfLines={0}
       left={(p) => <List.Icon {...p} icon={preferences.data?.pushEnabled ? 'bell-outline' : 'bell-off-outline'} />}
-      right={() => <Switch accessibilityLabel={STR.account.push} value={preferences.data?.pushEnabled ?? false} disabled={!preferences.data || update.isPending || requesting} onValueChange={() => void toggle()} />} />
+      right={() => <Switch style={{ alignSelf: 'flex-start', marginTop: spacing.sm }} accessibilityLabel={STR.account.push} value={preferences.data?.pushEnabled ?? false} disabled={!preferences.data || update.isPending || requesting} onValueChange={() => void toggle()} />} />
     {permission.data && permission.data !== 'granted' ? <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
       <Text style={{ color: theme.colors.onSurfaceVariant }}>{permission.data === 'unavailable' ? STR.account.permissionUnavailable : STR.account.deviceBlocked}</Text>
       {permission.data !== 'unavailable' ? <AppButton variant="text" label={STR.account.openSettings} onPress={() => { void Linking.openSettings(); }} /> : null}

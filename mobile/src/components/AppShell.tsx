@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { router, usePathname, type Href } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -30,9 +30,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const activeTab = pathname.startsWith('/profile') || pathname.startsWith('/schedule') || pathname === '/settings' || pathname === '/stats'
+    ? '/profile' : pathname === '/deadlines' ? '/deadlines' : pathname === '/notifications' ? '/notifications' : '/today';
   const { user } = useSession();
   const conversations = useConversations();
   const notifications = useUnreadNotificationCount();
+  const pendingProject = useRef<string | null | undefined>(undefined);
   const [visible, setVisible] = useState(false);
   const [dockEnabled, setDockEnabled] = useState(true);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
@@ -50,14 +53,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => { show.remove(); hide.remove(); };
   }, []);
   useEffect(() => {
+    if (visible && pendingProject.current !== undefined) return;
     const projectId = pathname.match(/^\/projects\/([^/]+)/)?.[1];
     const conversationId = pathname.match(/^\/chat\/([^/]+)/)?.[1];
     if (projectId && !['new', 'join'].includes(projectId)) setSelectedProject(projectId);
     else if (conversationId && conversationId !== 'new') setSelectedProject(conversations.data?.find((item) => item.id === conversationId)?.projectId ?? null);
     else if (pathname === '/chat') setSelectedProject(null);
-  }, [pathname, conversations.data]);
+  }, [pathname, conversations.data, visible]);
 
-  const finishClose = useCallback(() => setVisible(false), []);
+  const finishClose = useCallback(() => {
+    setVisible(false);
+    const nextProject = pendingProject.current;
+    pendingProject.current = undefined;
+    if (nextProject !== undefined) router.navigate(nextProject ? `/projects/${nextProject}` : '/chat');
+  }, []);
   const closeDrawer = useCallback(() => {
     if (wide) { setDockEnabled(false); setVisible(false); return; }
     offset.value = withTiming(-drawerWidth, { duration: motion.drawerClose }, (finished) => { if (finished) runOnJS(finishClose)(); });
@@ -81,14 +90,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
 
   function navigate(path: Href) {
+    pendingProject.current = undefined;
     if (!docked) closeDrawer();
     router.navigate(path);
   }
   function selectProject(id: string | null) {
     setSelectedProject(id);
     // Đổi dự án trong rail giữ panel mở, chọn kênh/bảng mới đóng trên phone.
-    router.navigate(id ? `/projects/${id}` : '/chat');
+    if (wide) router.navigate(id ? `/projects/${id}` : '/chat');
+    // Android native stack đổi route sau khi Modal đóng; panel vẫn đổi dự án ngay.
+    else pendingProject.current = id;
   }
+  useEffect(() => {
+    if (!wide || pendingProject.current === undefined) return;
+    const nextProject = pendingProject.current;
+    pendingProject.current = undefined;
+    setVisible(false);
+    router.navigate(nextProject ? `/projects/${nextProject}` : '/chat');
+  }, [wide]);
+
   const panel = <NavigationDrawer projectId={selectedProject} pathname={pathname} onProjectChange={selectProject} onNavigate={navigate} onClose={closeDrawer} />;
 
   return <AppNavigationContext.Provider value={navigation}>
@@ -99,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <View style={styles.content}>{children}</View>
           {!keyboardVisible ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>
             <View style={styles.destinations}>{destinations.map((item) => {
-              const selected = pathname === item.path;
+              const selected = activeTab === item.path;
               const badge = item.path === '/notifications' ? notifications.data?.count ?? 0 : 0;
               return <TouchableRipple key={String(item.path)} style={styles.destination} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)}>
                 <View style={styles.destinationContent}>
