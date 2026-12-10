@@ -12,6 +12,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface ProjectInviteRepository extends JpaRepository<ProjectInvite, UUID> {
 
+    /** Projection trước khóa project, tránh cache invite cũ khi join cạnh tranh revoke.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @org.springframework.data.jpa.repository.Query("select i.projectId from ProjectInvite i where i.code=:code")
+    Optional<UUID> projectIdByCode(String code);
+
     /**
      * Tìm link mời theo mã.
      *

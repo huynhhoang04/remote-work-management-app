@@ -12,7 +12,7 @@ import { STR } from '@/utils/constants';
  * @reference docs/plan-app/01-phase-1.md §5.1
  */
 export default function IndexScreen() {
-  const { isReady, isAuthenticated } = useSession();
+  const { isReady, isAuthenticated, pendingInviteCode } = useSession();
   const theme = useTheme();
 
   if (!isReady) {
@@ -30,7 +30,7 @@ export default function IndexScreen() {
     );
   }
 
-  return <Redirect href={isAuthenticated ? '/today' : '/login'} />;
+  return <Redirect href={isAuthenticated ? pendingInviteCode ? `/projects/join?code=${pendingInviteCode}` : '/today' : '/login'} />;
 }
 
 const styles = StyleSheet.create({

@@ -5,7 +5,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Text, useTheme } from 'react-native-paper';
 import { normalizeError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
-import { ControlledField } from '@/components/ControlledField';
+import { ProjectForm as ProjectFields } from '@/features/projects/ProjectForm';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
@@ -87,24 +87,7 @@ export default function ProjectSettingsScreen() {
               <Text variant="titleSmall" style={styles.cardTitle}>
                 {STR.projectsExtra.editTitle}
               </Text>
-              <ControlledField
-                control={form.control}
-                name="name"
-                label={STR.projects.name}
-                error={form.formState.errors.name?.message}
-                autoCapitalize="sentences"
-                maxLength={100}
-                leftIcon="folder-outline"
-              />
-              <ControlledField
-                control={form.control}
-                name="description"
-                label={STR.projects.description}
-                error={form.formState.errors.description?.message}
-                autoCapitalize="sentences"
-                maxLength={1000}
-                multiline
-              />
+              <ProjectFields form={form} />
               <AppButton
                 label={STR.save}
                 icon="content-save-outline"

@@ -27,6 +27,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final DeviceRepository deviceRepository;
     private final FileService fileService;
+    private final NotificationPreferenceRepository preferences;
+    private final java.time.Clock clock;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -37,10 +39,12 @@ public class UserService {
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public UserService(UserRepository userRepository, DeviceRepository deviceRepository,
-                       FileService fileService) {
+                       FileService fileService, NotificationPreferenceRepository preferences, java.time.Clock clock) {
         this.userRepository = userRepository;
         this.deviceRepository = deviceRepository;
         this.fileService = fileService;
+        this.preferences = preferences;
+        this.clock = clock;
     }
 
     /**
@@ -53,28 +57,72 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public UserResponse getProfile(UUID userId) {
-        return UserResponse.from(findUser(userId));
+        return UserResponse.from(findUser(userId), clock.instant());
     }
 
     /**
      * Cập nhật hồ sơ — chỉ đổi trường được gửi lên (FR-A04).
      *
      * @param userId  người dùng đang đăng nhập
-     * @param request các trường cần sửa (null = giữ nguyên)
+     * @param request trường bỏ giữ nguyên; null xóa trường tùy chọn
      * @return hồ sơ sau khi cập nhật
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4
      */
     @Transactional
     public UserResponse updateProfile(UUID userId, UpdateProfileRequest request) {
         User user = findUser(userId);
-        if (request.fullName() != null && !request.fullName().isBlank()) {
+        var fields = request.providedFields();
+        if (fields.contains("fullName")) {
+            if (request.fullName() == null || request.fullName().isBlank() || request.fullName().trim().length() > 100)
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Họ tên cần từ 1 đến 100 ký tự");
             user.setFullName(request.fullName().trim());
         }
-        if (request.avatarUrl() != null) {
-            user.setAvatarUrl(request.avatarUrl());
+        if (fields.contains("avatarUrl")) user.setAvatarUrl(clean(request.avatarUrl(), 500));
+        if (fields.contains("aboutMe")) user.setAboutMe(clean(request.aboutMe(), 500));
+        if (fields.contains("customStatus")) {
+            user.setCustomStatus(clean(request.customStatus(), 100));
+            if (!fields.contains("statusExpiresAt")) user.setStatusExpiresAt(null);
         }
+        if (fields.contains("statusExpiresAt")) {
+            if (request.statusExpiresAt() != null && !request.statusExpiresAt().isAfter(clock.instant()))
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Hạn trạng thái phải ở tương lai");
+            user.setStatusExpiresAt(request.statusExpiresAt());
+        }
+        if (user.getCustomStatus() == null) user.setStatusExpiresAt(null);
         userRepository.save(user);
-        return UserResponse.from(user);
+        return UserResponse.from(user, clock.instant());
+    }
+
+    /** Đọc lựa chọn push, dữ liệu cũ thiếu row mặc định bật.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @Transactional(readOnly = true)
+    public boolean isPushEnabled(UUID userId) {
+        return preferences.findByUserId(userId).map(NotificationPreference::isPushEnabled).orElse(true);
+    }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @Transactional
+    public com.example.remoteapp.user.dto.NotificationPreferenceDto setPushEnabled(UUID userId, Boolean enabled) {
+        findUser(userId);
+        if (enabled == null) throw new AppException(ErrorCode.VALIDATION_ERROR, "Thiếu lựa chọn thông báo");
+        preferences.upsert(UUID.randomUUID(), userId, enabled);
+        return new com.example.remoteapp.user.dto.NotificationPreferenceDto(enabled);
+    }
+    /** Email nội bộ cho kiểm tra người nhận lời mời, không trả trong hồ sơ công khai.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @Transactional(readOnly = true)
+    public String email(UUID userId) { return findUser(userId).getEmail(); }
+
+    /** Khóa người gửi cho quota lời mời, caller giữ transaction ngắn, không gọi SMTP trong khóa.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @Transactional
+    public void lockForInvite(UUID actorId) {
+        userRepository.lock(actorId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND,"Không tìm thấy người dùng"));
+    }
+
+    private String clean(String value, int max) {
+        if (value == null || value.isBlank()) return null;
+        if (value.length() > max) throw new AppException(ErrorCode.VALIDATION_ERROR, "Nội dung vượt giới hạn ký tự");
+        return value.trim();
     }
 
     /**
@@ -170,7 +218,7 @@ public class UserService {
         User user = findUser(userId);
         user.setAvatarUrl(fileService.storeAvatar(userId, file));
         userRepository.save(user);
-        return UserResponse.from(user);
+        return UserResponse.from(user, clock.instant());
     }
 
     /**

@@ -17,6 +17,7 @@ public enum AuditAction {
     ROLE_CHANGED,
 
     INVITE_CREATED,
+    INVITE_EMAIL_QUEUED,
     INVITE_REVOKED,
 
     BOARD_CREATED,

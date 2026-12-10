@@ -1,5 +1,7 @@
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
+import { colors } from '../../theme/tokens';
+import { STR } from '../../utils/constants';
 import { devicesApi } from '../../api/devices';
 import { Notifications } from './safeNotifications';
 
@@ -27,23 +29,23 @@ export function configureForegroundNotifications(): void {
  * Trả null khi thiếu quyền/cấu hình (Expo Go, emulator, chưa có google-services.json).
  * @reference docs/plan-app/02-phase-2.md §5.10
  */
-export async function registerForPushNotifications(): Promise<string | null> {
+export async function registerForPushNotifications(requestPermission = false): Promise<string | null> {
   if (Platform.OS === 'web' || !Device.isDevice || !Notifications) return null;
 
   try {
     const existing = await Notifications.getPermissionsAsync();
     let status = existing.status;
-    if (status !== 'granted') {
+    if (status !== 'granted' && requestPermission) {
       status = (await Notifications.requestPermissionsAsync()).status;
     }
     if (status !== 'granted') return null;
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
-        name: 'Thông báo',
+        name: STR.notifications.title,
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#2C63E8',
+        lightColor: colors.dark.brandPrimary,
       });
     }
 

@@ -14,6 +14,12 @@ import org.springframework.data.repository.query.Param;
  */
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
+    /** Khóa dự án để serialize cooldown cho cùng người nhận và việc join.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Project p where p.id=:id and p.deletedAt is null")
+    Optional<Project> lockActive(UUID id);
+
     /**
      * Tìm dự án chưa bị xoá theo id.
      *

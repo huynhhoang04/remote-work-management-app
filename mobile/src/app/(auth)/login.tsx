@@ -1,3 +1,4 @@
+import { useSession } from '@/store/session';
 import { router } from 'expo-router';
 import React from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -21,6 +22,7 @@ import { zodResolver } from '@/utils/zodResolver';
  */
 export default function LoginScreen() {
   const theme = useTheme();
+  const { pendingInviteCode } = useSession();
   const { show } = useSnackbar();
   const login = useLogin();
 
@@ -32,7 +34,7 @@ export default function LoginScreen() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await login.mutateAsync(values);
-      router.replace('/today');
+      router.replace(pendingInviteCode ? `/projects/join?code=${pendingInviteCode}` : '/today');
     } catch (error) {
       const apiError = normalizeError(error);
       if (apiError.code === 'AUTH_INVALID_CREDENTIALS') {

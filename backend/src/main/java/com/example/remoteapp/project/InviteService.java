@@ -8,7 +8,6 @@ import com.example.remoteapp.project.dto.InviteRequest;
 import com.example.remoteapp.project.dto.InviteResponse;
 import com.example.remoteapp.project.dto.JoinRequest;
 import com.example.remoteapp.project.dto.ProjectResponse;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Nghiệp vụ link mời dự án (FR-B03 — rút gọn: chỉ còn link/mã mời, không email).
+ * Nghiệp vụ link mời dự án (FR-B03 — mã chung và lời mời email gắn người nhận).
  *
  * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3
  */
@@ -24,15 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class InviteService {
 
     private static final String ENTITY_TYPE = "INVITE";
-    private static final String CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    private static final int CODE_LENGTH = 12;
-    private static final String INVITE_URL_FORMAT = "remoteapp://join?code=%s";
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ProjectInviteRepository inviteRepository;
     private final ProjectMemberRepository memberRepository;
     private final ProjectPermissionService permissionService;
     private final AuditService auditService;
+    private final InviteEmailRepository emails;
+    private final com.example.remoteapp.user.UserService users;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -44,11 +41,11 @@ public class InviteService {
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public InviteService(ProjectInviteRepository inviteRepository, ProjectMemberRepository memberRepository,
-                         ProjectPermissionService permissionService, AuditService auditService) {
+                         ProjectPermissionService permissionService, AuditService auditService, InviteEmailRepository emails, com.example.remoteapp.user.UserService users) {
         this.inviteRepository = inviteRepository;
         this.memberRepository = memberRepository;
         this.permissionService = permissionService;
-        this.auditService = auditService;
+        this.auditService = auditService; this.emails = emails; this.users = users;
     }
 
     /**
@@ -101,6 +98,7 @@ public class InviteService {
      */
     @Transactional
     public void revoke(UUID actorId, UUID projectId, UUID inviteId) {
+        permissionService.requireProjectForUpdate(projectId);
         permissionService.requireRole(projectId, actorId, ProjectRole.ADMIN);
         ProjectInvite invite = inviteRepository.findByIdAndProjectId(inviteId, projectId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVITE_INVALID, "Không tìm thấy link mời"));
@@ -120,13 +118,17 @@ public class InviteService {
      */
     @Transactional
     public ProjectResponse join(UUID actorId, JoinRequest request) {
-        ProjectInvite invite = inviteRepository.findByCode(request.code().trim().toUpperCase())
+        String code = request.code().trim().toUpperCase(java.util.Locale.ROOT);
+        UUID projectId = inviteRepository.projectIdByCode(code).orElseThrow(() -> new AppException(ErrorCode.INVITE_INVALID,"Mã mời không hợp lệ"));
+        Project project = permissionService.requireProjectForUpdate(projectId);
+        ProjectInvite invite = inviteRepository.findByCode(code)
                 .orElseThrow(() -> new AppException(ErrorCode.INVITE_INVALID, "Mã mời không hợp lệ"));
         if (invite.isRevoked()
-                || (invite.getExpiresAt() != null && invite.getExpiresAt().isBefore(Instant.now()))) {
+                || (invite.getExpiresAt() != null && !invite.getExpiresAt().isAfter(Instant.now()))) {
             throw new AppException(ErrorCode.INVITE_INVALID, "Link mời đã bị thu hồi hoặc hết hạn");
         }
-        Project project = permissionService.requireProject(invite.getProjectId());
+        if (invite.getTargetEmail()!=null && !invite.getTargetEmail().equalsIgnoreCase(users.email(actorId)))
+            throw new AppException(ErrorCode.INVITE_EMAIL_MISMATCH,"Lời mời này dành cho một tài khoản email khác");
         if (!memberRepository.existsByProjectIdAndUserId(project.getId(), actorId)) {
             ProjectMember member = new ProjectMember();
             member.setProjectId(project.getId());
@@ -136,7 +138,7 @@ public class InviteService {
             auditService.record(actorId, project.getId(), AuditAction.MEMBER_JOINED, "MEMBER",
                     actorId, "via=invite");
         }
-        return ProjectResponse.from(project, ProjectRole.MEMBER.name());
+        return ProjectResponse.from(project, memberRepository.findByProjectIdAndUserId(project.getId(),actorId).map(item -> item.getRole().name()).orElse(ProjectRole.MEMBER.name()));
     }
 
     /**
@@ -145,13 +147,7 @@ public class InviteService {
      * @return mã mời
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3
      */
-    private String generateCode() {
-        StringBuilder code = new StringBuilder(CODE_LENGTH);
-        for (int i = 0; i < CODE_LENGTH; i++) {
-            code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
-        }
-        return code.toString();
-    }
+    private String generateCode() { return InviteCodes.next(); }
 
     /**
      * Ánh xạ entity sang DTO response.
@@ -161,7 +157,6 @@ public class InviteService {
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     private InviteResponse toResponse(ProjectInvite invite) {
-        return new InviteResponse(invite.getId(), invite.getCode(),
-                INVITE_URL_FORMAT.formatted(invite.getCode()), invite.getExpiresAt());
+        return InviteResponse.from(invite, invite.getTargetEmail()==null?null:emails.findFirstByInviteIdOrderByCreatedAtDescIdDesc(invite.getId()).orElse(null));
     }
 }

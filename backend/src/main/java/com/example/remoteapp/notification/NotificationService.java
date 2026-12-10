@@ -123,7 +123,7 @@ public class NotificationService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
     public boolean deliverStoredPush(UUID notificationId, UUID userId, UUID occurrenceId) {
         NotificationResponse payload = stored(notificationId, userId);
-        if (!pushSender.isEnabled() || ("CONVERSATION".equals(payload.refType()) && !conversationPushPolicy.allows(payload.refId(), userId))) return false;
+        if (!userService.isPushEnabled(userId) || !pushSender.isEnabled() || ("CONVERSATION".equals(payload.refType()) && !conversationPushPolicy.allows(payload.refId(), userId))) return false;
         List<String> tokens = userService.listFcmTokens(userId);
         if (tokens.isEmpty()) return false;
         return pushSender.pushReliable(tokens, payload.title(), payload.body(), Map.of(
@@ -219,6 +219,7 @@ public class NotificationService {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2
      */
     private void push(UUID userId, String title, String body, String refType, UUID refId) {
+        if (!userService.isPushEnabled(userId)) return;
         if ("CONVERSATION".equals(refType) && !conversationPushPolicy.allows(refId, userId)) return;
         List<String> tokens = userService.listFcmTokens(userId);
         if (tokens.isEmpty()) {

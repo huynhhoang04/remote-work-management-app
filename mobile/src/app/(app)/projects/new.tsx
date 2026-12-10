@@ -6,7 +6,7 @@ import { useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { normalizeError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
-import { ControlledField } from '@/components/ControlledField';
+import { ProjectForm as ProjectFields } from '@/features/projects/ProjectForm';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { useCreateProject } from '@/features/projects/hooks';
 import { projectSchema, type ProjectForm } from '@/schemas/project';
@@ -23,12 +23,12 @@ export default function CreateProjectScreen() {
   const { show } = useSnackbar();
   const createProject = useCreateProject();
 
-  const { control, handleSubmit, formState } = useForm<ProjectForm>({
+  const form = useForm<ProjectForm>({
     resolver: zodResolver(projectSchema),
     defaultValues: { name: '', description: '' },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
+  const onSubmit = form.handleSubmit(async (values) => {
     try {
       const project = await createProject.mutateAsync({
         name: values.name.trim(),
@@ -45,23 +45,7 @@ export default function CreateProjectScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.background }]} edges={['bottom']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <ControlledField
-            control={control}
-            name="name"
-            label={STR.projects.name}
-            error={formState.errors.name?.message}
-            autoCapitalize="sentences"
-            maxLength={100}
-          />
-          <ControlledField
-            control={control}
-            name="description"
-            label={STR.projects.description}
-            error={formState.errors.description?.message}
-            multiline
-            maxLength={1000}
-            autoCapitalize="sentences"
-          />
+          <ProjectFields form={form} />
           <AppButton label={STR.projects.createCta} onPress={onSubmit} loading={createProject.isPending} />
         </ScrollView>
       </KeyboardAvoidingView>

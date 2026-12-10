@@ -14,6 +14,7 @@ import {
   useNotifications,
   useUnreadNotificationCount,
 } from '@/features/notifications/hooks';
+import { usePushPreference } from '@/features/push/PushPreference';
 import { spacing } from '@/theme/tokens';
 import type { NotificationDto } from '@/types/api';
 import { STR } from '@/utils/constants';
@@ -25,6 +26,7 @@ import { STR } from '@/utils/constants';
 export default function NotificationsScreen() {
   const theme = useTheme();
   const { show } = useSnackbar();
+  const pushPreference = usePushPreference();
   const notifications = useNotifications();
   const unread = useUnreadNotificationCount();
   const markRead = useMarkNotificationRead();
@@ -76,6 +78,7 @@ export default function NotificationsScreen() {
         title={STR.notifications.title}
         subtitle={unreadCount > 0 ? `${unreadCount} ${STR.notifications.unread}` : undefined}
         actions={[
+          { icon: pushPreference.preferences.data?.pushEnabled ? 'bell-outline' : 'bell-off-outline', onPress: () => { void pushPreference.toggle(); }, accessibilityLabel: pushPreference.preferences.data?.pushEnabled ? STR.account.pushOn : STR.account.pushOff },
           {
             icon: 'email-open-outline',
             onPress: onMarkAll,

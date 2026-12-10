@@ -8,6 +8,10 @@ export interface UserDto {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  aboutMe?: string | null;
+  customStatus?: string | null;
+  statusExpiresAt?: string | null;
+  createdAt?: string;
 }
 
 export interface TokenResponse {
@@ -47,6 +51,11 @@ export interface InviteDto {
   id: string;
   code: string;
   inviteUrl: string;
+  targetEmail?: string | null;
+  emailDeliveryState?: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED' | null;
+  sentAt?: string | null;
+  nextResendAt?: string | null;
+  lastError?: string | null;
   expiresAt?: string | null;
 }
 
@@ -291,6 +300,7 @@ export interface MessageDto {
 }
 
 export interface ConversationDto {
+  peerId?: string | null;
   canSend?: boolean;
   sendBlockedReason?: string | null;
   muted?: boolean;
@@ -362,3 +372,7 @@ export interface ReminderOccurrenceDto {
   messageId?: string | null; sentAt?: string | null; reason?: string | null;
   deliveries: { userId: string; state: string; wsState: string; pushState: string; attempts: number; lastError?: string | null }[];
 }
+
+export interface NotificationPreferenceDto { pushEnabled: boolean }
+export type PublicProfileDto = Omit<UserDto, 'email'>;
+export interface UpdateProfilePayload { fullName?: string; avatarUrl?: string | null; aboutMe?: string | null; customStatus?: string | null; statusExpiresAt?: string | null }

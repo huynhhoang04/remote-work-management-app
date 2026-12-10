@@ -2,7 +2,7 @@
 
 ## 1. Cách chia giai đoạn
 
-Đây là kế hoạch công việc mới nối tiếp mobile phase 1–2 và QA tháng 11. Mỗi giai đoạn hoàn tất backend, app, migration, test và tài liệu cần thiết cho các luồng của giai đoạn đó. Các task hiển thị dưới đây đều ở trạng thái chưa triển khai trong đợt cải tổ.
+Đây là kế hoạch công việc mới nối tiếp mobile phase 1–2 và QA tháng 11. Mỗi giai đoạn hoàn tất backend, app, migration, test và tài liệu cần thiết cho các luồng của giai đoạn đó. Bảng dưới giữ phạm vi task ban đầu; tiến độ hiện hành và bằng chứng kiểm thử ghi ở các mục nhật ký cuối tài liệu. G0–G6 đã có code; G7 đang nghiệm thu thiết bị/APK.
 
 Ước lượng là ngày công tập trung của một người đã quen codebase, có môi trường build và dữ liệu kiểm thử. Chưa gán ngày lịch vì nhóm chưa cung cấp năng lực và hạn bàn giao. Tổng dự kiến 32–47 ngày công, gồm phần tích hợp và QA, cần cập nhật sau G1.
 
@@ -240,3 +240,19 @@ Các kết quả này xác nhận baseline source hiện tại. Bộ plan là th
 - Đã kiểm lịch trên viewport 320dp với font 200%: sửa ngày hai chữ số không xuống dòng, footer/header nới theo nội dung; nhãn footer lịch rút gọn khi chữ lớn. Đã trả độ phân giải, font và xoay của tablet về cấu hình ban đầu.
 - P18–P20 đã có rule/occurrence/delivery bền vững, preview hữu hạn/DST, version/revision, pause/resume/cancel và card BOT_EVENT. Có màn cấu hình, preview, lịch sử và liên kết từ cài đặt GROUP. Đã kiểm rollback giữa message/notification, cạnh tranh worker, một card, retry delivery/lease, grace, xóa channel/project và giữ snapshot tin đã gửi.
 - Backend hiện qua 124 test PostgreSQL/unit, mobile qua TypeScript và 70 test. Collection Bruno 03 có 21 request và 45 script đã kiểm cú pháp. Bản bot cần deploy và smoke test trên server/tablet trước nghiệm thu cuối.
+
+
+### G6 — Hồ sơ/push, 10/12/2026
+
+Đã triển khai V12, hồ sơ about/status/expiry/memberSince, hồ sơ tối giản theo quan hệ đồng đội/DIRECT và preference push toàn tài khoản. Mobile tách trang settings/editor, chuông thông báo dùng chung preference, đọc lại quyền OS khi resume. Test business rule/persistence đang được chốt; lời mời email và QA cuối G6/G7 đang tiếp tục.
+
+
+### G5 live và G6 tích hợp (10/12/2026)
+
+- `a7d82b9`: Backend CI 48470016005 và Mobile CI 48470016099 xanh, API reminders đã có trên Render. Smoke tài khoản/dự án QA riêng (1 thành viên) tạo ONCE + retry cùng key: 1 occurrence SENT lúc 04:25:19 UTC ngày 10/12, 1 BOT_EVENT sender null, 1 notification; delivery WS SENT, push SUPPRESSED (không có device QA). Không gửi sang project thật.
+- G6: V12/V13, about/status/expiry, public profile theo quan hệ, preference push toàn tài khoản/OS riêng, targeted email invite/outbox/cooldown/quota/receipt và deep-link giữ mã qua login. Shared ProjectForm và invite dialog mã/email hoàn tất.
+- Backend full test trước bước bổ sung lease test: 141 bài xanh, không skip Docker; mobile typecheck + 75 bài/18 suites xanh. Các kiểm tra cuối được chạy lại sau thay đổi lease/reentrancy.
+- SMTP chỉ kiểm bằng mock trong Testcontainers, bao gồm lỗi/thử lại, SMTP ngoài transaction, mismatch, rate limit, revoke và role thật khi join. Không phát email thử ra ngoài.
+- G7: đang kiểm trên SM-X110; máy đang Doze/màn khóa nên đã nhờ mở màn hình, công việc build/test tiếp tục.
+
+G6 chốt trước push: `./mvnw test` **143/143**, Docker không skip; `npx tsc --noEmit && npm test` **75/75, 18 suites**. YAML 27 request QA parse thành công.

@@ -43,13 +43,15 @@ class InviteServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock private InviteEmailRepository emails;
+    @Mock private com.example.remoteapp.user.UserService users;
     private ProjectPermissionService permissionService;
     private InviteService inviteService;
 
     @BeforeEach
     void setUp() {
         permissionService = new ProjectPermissionService(projectRepository, memberRepository);
-        inviteService = new InviteService(inviteRepository, memberRepository, permissionService, auditService);
+        inviteService = new InviteService(inviteRepository, memberRepository, permissionService, auditService, emails, users);
     }
 
     private Project project() {
@@ -93,11 +95,15 @@ class InviteServiceTest {
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
     @Test
     void join_rejectsInvalidRevokedOrExpiredCodes() {
-        when(inviteRepository.findByCode("BADCODE12345")).thenReturn(Optional.empty());
+        when(inviteRepository.projectIdByCode("BADCODE12345")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> inviteService.join(UUID.randomUUID(), new JoinRequest("BADCODE12345")))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVITE_INVALID));
 
+        Project sample = project();
+        when(projectRepository.lockActive(sample.getId())).thenReturn(Optional.of(sample));
+        when(inviteRepository.projectIdByCode("REVOKEDCODE12")).thenReturn(Optional.of(sample.getId()));
+        when(inviteRepository.projectIdByCode("EXPIREDCODE12")).thenReturn(Optional.of(sample.getId()));
         ProjectInvite revoked = new ProjectInvite();
         revoked.setRevoked(true);
         when(inviteRepository.findByCode("REVOKEDCODE12")).thenReturn(Optional.of(revoked));
@@ -122,8 +128,9 @@ class InviteServiceTest {
         invite.setProjectId(project.getId());
         invite.setRevoked(false);
         UUID joinerId = UUID.randomUUID();
+        when(inviteRepository.projectIdByCode("VALIDCODE1234")).thenReturn(Optional.of(project.getId()));
         when(inviteRepository.findByCode("VALIDCODE1234")).thenReturn(Optional.of(invite));
-        when(projectRepository.findByIdAndDeletedAtIsNull(project.getId())).thenReturn(Optional.of(project));
+        when(projectRepository.lockActive(project.getId())).thenReturn(Optional.of(project));
         when(memberRepository.existsByProjectIdAndUserId(project.getId(), joinerId)).thenReturn(false);
         when(memberRepository.save(any(ProjectMember.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -144,8 +151,9 @@ class InviteServiceTest {
         invite.setProjectId(project.getId());
         invite.setRevoked(false);
         UUID joinerId = UUID.randomUUID();
+        when(inviteRepository.projectIdByCode("VALIDCODE1234")).thenReturn(Optional.of(project.getId()));
         when(inviteRepository.findByCode("VALIDCODE1234")).thenReturn(Optional.of(invite));
-        when(projectRepository.findByIdAndDeletedAtIsNull(project.getId())).thenReturn(Optional.of(project));
+        when(projectRepository.lockActive(project.getId())).thenReturn(Optional.of(project));
         when(memberRepository.existsByProjectIdAndUserId(project.getId(), joinerId)).thenReturn(true);
 
         inviteService.join(joinerId, new JoinRequest("VALIDCODE1234"));

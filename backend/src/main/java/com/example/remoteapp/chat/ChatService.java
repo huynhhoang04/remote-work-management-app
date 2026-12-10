@@ -585,7 +585,8 @@ public class ChatService {
                 conversation.getCreatedAt(), conversation.getVersion(), conversation.isDefaultChannel(),
                 canSend(conversation, actorId), canSend(conversation, actorId) ? null :
                     (conversation.getType() == ConversationType.DIRECT ? "Bạn cần có dự án chung để gửi tin nhắn" : "Vai trò chỉ cho phép xem"),
-                member != null && member.isMuted());
+                member != null && member.isMuted(), conversation.getType() == ConversationType.DIRECT
+                    ? peerId(conversation.getId(), actorId) : null);
     }
 
     /**

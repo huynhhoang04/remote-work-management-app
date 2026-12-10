@@ -65,6 +65,17 @@ public class UserController {
         return ResponseEntity.ok(userService.updateProfile(userId, request));
     }
 
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @GetMapping("/users/me/notification-preferences")
+    public com.example.remoteapp.user.dto.NotificationPreferenceDto preferences() {
+        return new com.example.remoteapp.user.dto.NotificationPreferenceDto(userService.isPushEnabled(SecurityUtils.currentUserId()));
+    }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @PatchMapping("/users/me/notification-preferences")
+    public com.example.remoteapp.user.dto.NotificationPreferenceDto updatePreferences(@Valid @RequestBody com.example.remoteapp.user.dto.NotificationPreferenceDto request) {
+        return userService.setPushEnabled(SecurityUtils.currentUserId(), request.pushEnabled());
+    }
+
     /**
      * Upload avatar (multipart, ảnh ≤ 5MB) — cập nhật luôn hồ sơ (FR-A04).
      *

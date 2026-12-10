@@ -1,3 +1,5 @@
+import * as SecureStore from 'expo-secure-store';
+import { normalizeInviteCode } from '../utils/invite';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setSessionExpiredHandler } from '../api/client';
 import { clearTokens, clearUser, loadTokens, loadUser, saveUser, setTokens } from '../api/tokenStore';
@@ -11,6 +13,9 @@ interface SessionContextValue {
   signIn: (tokens: TokenResponse) => Promise<void>;
   signOut: () => Promise<void>;
   updateUser: (user: UserDto) => Promise<void>;
+  pendingInviteCode: string | null;
+  rememberInvite: (code: string) => Promise<void>;
+  clearPendingInvite: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | undefined>(undefined);
@@ -22,12 +27,15 @@ const SessionContext = createContext<SessionContextValue | undefined>(undefined)
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
     (async () => {
       await loadTokens();
+      const pending = normalizeInviteCode(await SecureStore.getItemAsync('remoteapp.pendingInvite'));
+      if (mounted) setPendingInviteCode(pending);
       const rawUser = await loadUser();
       if (mounted && rawUser) {
         try {
@@ -42,6 +50,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  const rememberInvite = useCallback(async (raw: string) => {
+    const code = normalizeInviteCode(raw); if (!code) return;
+    await SecureStore.setItemAsync('remoteapp.pendingInvite', code); setPendingInviteCode(code);
+  }, []);
+  const clearPendingInvite = useCallback(async () => {
+    await SecureStore.deleteItemAsync('remoteapp.pendingInvite'); setPendingInviteCode(null);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -71,8 +87,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ user, isReady, isAuthenticated: user !== null, signIn, signOut, updateUser }),
-    [user, isReady, signIn, signOut, updateUser],
+    () => ({ user, isReady, isAuthenticated: user !== null, signIn, signOut, updateUser, pendingInviteCode, rememberInvite, clearPendingInvite }),
+    [user, isReady, signIn, signOut, updateUser, pendingInviteCode, rememberInvite, clearPendingInvite],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

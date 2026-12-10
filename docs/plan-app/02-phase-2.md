@@ -309,3 +309,17 @@ Paper dùng `theme/icons.tsx` để render Ionicons outline qua React element (t
 ### Bot lịch sự kiện (V11)
 
 Cài đặt GROUP có lối vào Lịch thông báo. Route chat/[id]/reminders liệt kê lịch, reminder dùng chung form tạo/sửa, reminder-history xem lịch sử. Form chọn một lần/hàng tuần, thứ, 1–52 tuần, giờ/múi giờ và mốc nhắc; nút lưu chỉ bật khi preview server còn khớp body hiện tại. Request id giữ khi retry, conflict tải version mới và giữ nội dung nhập. Card BOT_EVENT có title/body/giờ theo timezone/link HTTPS, reply/reaction theo quyền kênh. Badge notification refetch số đếm server để frame delivery lặp không tăng trùng. Chấm/ngày lịch tháng giới hạn font multiplier 1.4 trong lưới 7 cột để ngày hai chữ số không xuống dòng; tiêu đề/agenda/nội dung tiếp tục theo font hệ thống. Footer dùng nhãn Lịch gọn khi chữ lớn, nhãn trợ năng vẫn đầy đủ.
+
+
+### Hồ sơ/push sau cải tổ (10/12/2026)
+
+Tab Cá nhân hiển thị avatar/tên/status, about me, ngày tham gia và lối vào lịch cá nhân/thống kê. Nút bánh răng mở `/settings` (theme tối/sáng, push, mật khẩu, logout). `/profile/edit` sửa tên/about/avatar, `/profile/status` đặt trạng thái 1h/4h/hết hôm nay/không hết hạn hoặc xóa. `/users/[id]` hiển thị DTO tối giản, mở qua avatar tin nhắn, thành viên kênh và thông tin DIRECT. Các nội dung có maxWidth 720, nút tự wrap.
+
+Chuông ở tab Thông báo dùng chung query `notification-preferences` với settings. Quyền OS đọc qua query riêng và refetch khi AppState active; bật push cần OS granted, nếu chặn giữ giá trị server. Token đăng ký khi login/pref bật và đã có quyền. Tắt push vẫn cập nhật danh sách/badge WS. Profile cache cập nhật từ response PATCH, không reset form đang dirty bởi background refetch.
+
+
+### Lời mời email và form dự án chung (G6)
+
+`features/projects/ProjectForm` dùng chung tạo/sửa. Một nút Thêm thành viên mở `ProjectInviteDialog`: tab Mã mời (chỉ mã chung) và Mời qua email (email, trạng thái, gửi lại, thu hồi). Dialog cao tối đa 85%, cuộn được, nút tự wrap. Query invites poll 3s khi có PENDING/SENDING, dừng khi kết thúc. Receipt giữ UUID theo body qua lỗi mạng; resend dùng UUID mới khi chủ động gửi lại.
+
+Link mời mới/cũ đều mở `/projects/join`, form nhận mã qua query. Session giữ pendingInviteCode hợp lệ 12 ký tự trong SecureStore; guard chuyển sang login, sau login/register quay về xác nhận join. Không tự join từ deep link. Mã được xóa khi join thành công hoặc Bỏ qua lời mời; logout để đổi sang đúng tài khoản vẫn giữ mã chờ. Chuỗi URL tùy ý không được làm redirect target.

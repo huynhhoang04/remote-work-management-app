@@ -1,27 +1,20 @@
 package com.example.remoteapp.user.dto;
 
 import com.example.remoteapp.user.User;
+import java.time.Instant;
 import java.util.UUID;
 
-/**
- * DTO hồ sơ người dùng — không bao giờ chứa mật khẩu.
- *
- * @param id        id người dùng
- * @param email     email
- * @param fullName  họ tên
- * @param avatarUrl URL avatar (null nếu chưa có)
- * @reference docs/plan-backend/02-danh-sach-api.md §3
- */
-public record UserResponse(UUID id, String email, String fullName, String avatarUrl) {
-
-    /**
-     * Ánh xạ entity sang DTO.
-     *
-     * @param user entity người dùng
-     * @return DTO phản hồi
-     * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1 (mapping thủ công)
-     */
-    public static UserResponse from(User user) {
-        return new UserResponse(user.getId(), user.getEmail(), user.getFullName(), user.getAvatarUrl());
+/** Hồ sơ riêng của tài khoản; status đã hết hạn không được trả ra.
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
+public record UserResponse(UUID id, String email, String fullName, String avatarUrl,
+        String aboutMe, String customStatus, Instant statusExpiresAt, Instant createdAt) {
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
+    public static UserResponse from(User user) { return from(user, Instant.now()); }
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
+    public static UserResponse from(User user, Instant now) {
+        boolean visible = user.getStatusExpiresAt() == null || user.getStatusExpiresAt().isAfter(now);
+        return new UserResponse(user.getId(), user.getEmail(), user.getFullName(), user.getAvatarUrl(),
+            user.getAboutMe(), visible ? user.getCustomStatus() : null,
+            visible ? user.getStatusExpiresAt() : null, user.getCreatedAt());
     }
 }

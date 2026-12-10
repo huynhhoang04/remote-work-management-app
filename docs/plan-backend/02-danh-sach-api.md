@@ -268,3 +268,31 @@ Spec gồm title/body/eventUrl?/timezone/recurrenceType (ONCE,WEEKLY)/startDate 
 Message DTO bổ sung botEvent={eventTitle,eventBody,eventUrl,eventAt,timezone,ruleId,occurrenceId}, kind=BOT_EVENT, senderId=null, senderName=Trợ lý lịch. Chỉ worker nội bộ tạo loại này; user không thể truyền kind/sender/botEvent trong send request. Notification type mới CHAT_EVENT_REMINDER, refType=CONVERSATION. Lỗi CHAT_REMINDER_INVALID (400), CHAT_REMINDER_NOT_FOUND (404), RESOURCE_VERSION_CONFLICT (409), IDEMPOTENCY_KEY_REUSED (409); quyền project vẫn dùng PROJECT_FORBIDDEN (403).
 
 Các mutation rule phát envelope REMINDER_CHANGED sau commit qua /topic/conversations.{id}.events. App chỉ đăng ký ở màn có focus, refetch danh sách/lịch sử; editor giữ snapshot version đến khi xử lý conflict rõ ràng. History tin nhắn và lastMessage đều tie-break bằng id khi createdAt bằng nhau.
+
+
+## Bổ sung hồ sơ/push — V12 (10/12/2026)
+
+| Method | Path | Body/kết quả |
+|---|---|---|
+| GET | `/users/me` | DTO thêm `aboutMe`, `customStatus`, `statusExpiresAt`, `createdAt` |
+| PATCH | `/users/me` | `{fullName?,avatarUrl?,aboutMe?,customStatus?,statusExpiresAt?}`; trường bỏ giữ nguyên, null xóa trừ fullName |
+| GET | `/users/{id}/profile` | `{id,fullName,avatarUrl,aboutMe,customStatus,statusExpiresAt,createdAt}`; 403 `USER_PROFILE_FORBIDDEN` nếu không có quan hệ cho phép |
+| GET | `/users/me/notification-preferences` | `{pushEnabled:boolean}`; mặc định true |
+| PATCH | `/users/me/notification-preferences` | `{pushEnabled:boolean}` bắt buộc, trả lựa chọn mới |
+
+Timestamp ISO-8601 UTC; hạn đã hết bị ẩn. PATCH tên trống, kiểu JSON sai, nội dung vượt giới hạn hoặc hạn quá khứ trả 400. Conversation DTO thêm `peerId` cho DIRECT để mở hồ sơ; GROUP trả null. Các response token/auth dùng cùng UserResponse mở rộng.
+
+
+## Bổ sung lời mời email — V13 (10/12/2026)
+
+| Method | Path | Body/kết quả |
+|---|---|---|
+| POST | `/projects/{id}/email-invites` | `{email,clientRequestId}`; ADMIN+, 201 Invite DTO |
+| POST | `/projects/{id}/email-invites/{inviteId}/resend` | `{clientRequestId}` mới; ADMIN+, 200 Invite DTO cùng code |
+| GET | `/projects/{id}/invites` | DTO[] mã chung/email chưa thu hồi, chỉ ADMIN+ |
+| DELETE | `/projects/{id}/invites/{inviteId}` | Thu hồi cả mã/email, 204 |
+| POST | `/projects/join` | `{code}`; email invite kiểm đúng email actor, trả role thật khi đã tham gia |
+
+Invite DTO thêm `targetEmail`, `emailDeliveryState` (PENDING/SENDING/SENT/FAILED/CANCELLED), `sentAt`, `nextResendAt`, `lastError`; các trường email null với mã chung. `emailDeliveryState` là trạng thái job mới nhất, SENT nghĩa SMTP đã chấp nhận, không phải xác nhận hộp thư đã đọc. List có thể chứa invite hết hạn để UI hiển thị; không được resend/join invite hết hạn.
+
+Lỗi: `INVITE_EMAIL_MISMATCH` 403, `INVITE_EMAIL_RATE_LIMIT` 429 (60s/người nhận/dự án hoặc 10 yêu cầu mới/giờ/actor), `IDEMPOTENCY_KEY_REUSED` 409; `INVITE_INVALID` 400 cho sai/hết hạn/thu hồi. Quyền/quota/receipt kiểm server; retry cùng request key không tiêu quota/gửi lại. Xem B3 để biết xử lý SMTP chưa xác nhận sau restart.

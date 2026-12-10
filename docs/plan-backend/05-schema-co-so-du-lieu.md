@@ -617,3 +617,19 @@ V9 tạo `task_assignment_mutations` gồm UUID id/task_id/actor_id/client_reque
 - chat_reminder_deliveries: occurrence_id/user_id/notification_id là FK; unique occurrence/user. state/ws_state/push_state VARCHAR(16), attempts INTEGER, next_attempt_at/lease_until TIMESTAMPTZ, lease_token UUID, last_error VARCHAR(200), BaseEntity. Partial index cho PENDING/RETRY/PROCESSING. Token lease bảo vệ write sau network khỏi worker cũ.
 
 Rule/occurrence/delivery là entity trong module chat/reminder. Lưu DB dùng PostgreSQL transaction, không thêm Redis/queue. Không sửa V1–V10 đã commit.
+
+
+## Flyway V12 — Hồ sơ và lựa chọn push
+
+`users`: thêm `about_me varchar(500) NULL`, `custom_status varchar(100) NULL`, `status_expires_at timestamptz NULL`.
+
+`notification_preferences`: `id uuid PK`, `user_id uuid NOT NULL UNIQUE FK users(id)`, `push_enabled boolean NOT NULL DEFAULT true`, `created_at/updated_at timestamptz NOT NULL DEFAULT now()`. Thiếu row được đọc là bật; upsert theo user_id, không tạo hai preference khi hai thiết bị cập nhật đồng thời. Không đổi FCM device schema.
+
+
+## Flyway V13 — Email invite có người nhận và outbox
+
+`project_invites.target_email varchar(255) NULL`: null là mã chung cũ, có giá trị là email chuẩn hóa lowercase của người nhận.
+
+`project_invite_emails`: `id uuid PK`, `invite_id uuid NOT NULL FK project_invites`, `project_id uuid NOT NULL FK projects`, `actor_id uuid NOT NULL FK users`, `target_email varchar(255) NOT NULL`, `client_request_id uuid NOT NULL`, `request_hash varchar(64) NOT NULL`, `state varchar(16) NOT NULL DEFAULT PENDING CHECK PENDING/SENDING/SENT/FAILED/CANCELLED`, `lease_token uuid NULL`, `lease_until/sent_at timestamptz NULL`, `last_error varchar(200) NULL`, `created_at/updated_at timestamptz NOT NULL DEFAULT now()`.
+
+Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota; `(project_id,target_email,created_at DESC)` cho cooldown; `(invite_id,created_at DESC,id DESC)` cho delivery mới nhất; partial `(state,created_at)` với PENDING/SENDING cho worker. Invite + email request + audit commit cùng nhau. Không sửa migration cũ.

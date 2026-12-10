@@ -1,0 +1,33 @@
+info:
+  name: 24 - Get Push Preferences
+  type: http
+  seq: 24
+  tags:
+  - redesign-manual
+http:
+  method: GET
+  url: '{{baseUrl}}/api/v1/users/me/notification-preferences'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+runtime:
+  scripts:
+  - type: before-request
+    code: 'const base = bru.getEnvVar("baseUrl");
+
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection
+      này chỉ dùng backend local QA.");
+
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+
+      req.setHeader("Authorization", "Bearer " + token);'
+  - type: tests
+    code: test("HTTP 200", () => expect(res.status).to.equal(200));
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: Chỉ dùng tài khoản QA local. PATCH ghi hồ sơ/lựa chọn push của QA; bật lại push
+  và xóa about/status sau khi thử. Không gửi push/email ra ngoài.

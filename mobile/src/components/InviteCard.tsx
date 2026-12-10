@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   title: { fontWeight: '600' },
   codeBox: { borderRadius: radius.md, paddingVertical: spacing.md, alignItems: 'center', marginBottom: spacing.sm },
-  code: { letterSpacing: 4, fontWeight: '700' },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: spacing.sm, gap: spacing.sm },
+  code: { letterSpacing: 1, fontWeight: '700' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', marginTop: spacing.sm, gap: spacing.sm },
   create: { alignSelf: 'flex-start', borderRadius: radius.md },
   createContent: { minHeight: 44 },
 });

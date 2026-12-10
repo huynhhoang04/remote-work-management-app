@@ -7,10 +7,10 @@ import { useSession } from '@/store/session';
  * @reference docs/plan-app/01-phase-1.md §5.10
  */
 export default function AuthLayout() {
-  const { isReady, isAuthenticated } = useSession();
+  const { isReady, isAuthenticated, pendingInviteCode } = useSession();
 
   if (isReady && isAuthenticated) {
-    return <Redirect href="/today" />;
+    return <Redirect href={pendingInviteCode ? `/projects/join?code=${pendingInviteCode}` : '/today'} />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

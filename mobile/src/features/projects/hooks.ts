@@ -27,6 +27,7 @@ export function useInvites(projectId: string, enabled: boolean) {
     queryKey: ['projects', projectId, 'invites'],
     queryFn: () => projectsApi.listInvites(projectId),
     enabled: Boolean(projectId) && enabled,
+    refetchInterval: (query) => query.state.data?.some((item) => item.emailDeliveryState === 'PENDING' || item.emailDeliveryState === 'SENDING') ? 3000 : false,
   });
 }
 

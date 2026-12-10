@@ -17,13 +17,16 @@ interface Props {
   onReaction?: (message: MessageDto, reaction: ReactionDto) => void;
   onFile?: (file: FileDto) => void;
   onUrl?: (url: string) => void;
+  onAuthor?: (id: string) => void;
 }
 
 /** Tin nhắn cùng căn trái, avatar/tên/giờ rõ ràng, hỗ trợ reply/tệp/reaction. */
-export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, onReaction, onFile, onUrl }: Props) {
+export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, onReaction, onFile, onUrl, onAuthor }: Props) {
   const theme = useTheme();
   return <View style={styles.row}>
+    <TouchableRipple disabled={!message.senderId || !onAuthor} onPress={() => { if (message.senderId) onAuthor?.(message.senderId); }} accessibilityLabel={message.senderName}>
     {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" /> : message.senderAvatarUrl ? <Avatar.Image size={36} source={authImageSource(message.senderAvatarUrl)!} /> : <Avatar.Text size={36} label={initials(message.senderName || STR.chat.botName)} />}
+    </TouchableRipple>
     <View style={styles.body}>
       <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <Text variant="labelSmall" style={{ color: theme.colors.primary }}>{STR.bot.system}</Text> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
       <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, { backgroundColor: message.botEvent ? theme.colors.primaryContainer : theme.colors.surfaceVariant }]}>

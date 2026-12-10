@@ -73,6 +73,13 @@ public class ProjectPermissionService {
         return requireRole(projectId, userId, ProjectRole.VIEWER);
     }
 
+    /** Khóa project, vẫn dùng chung chính sách xác thực tài nguyên hoạt động.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @Transactional
+    public Project requireProjectForUpdate(UUID projectId) {
+        return projectRepository.lockActive(projectId).orElseThrow(() -> new AppException(ErrorCode.PROJECT_NOT_FOUND,"Không tìm thấy dự án"));
+    }
+
     /**
      * Kiểm tra dự án tồn tại và chưa bị soft delete.
      *

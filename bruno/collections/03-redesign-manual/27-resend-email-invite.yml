@@ -1,0 +1,40 @@
+info:
+  name: 27 - Resend Email Invite
+  type: http
+  seq: 27
+  tags:
+  - redesign-manual
+http:
+  method: POST
+  url: '{{baseUrl}}/api/v1/projects/{{qaProjectId}}/email-invites/{{qaEmailInviteId}}/resend'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth: inherit
+  body:
+    type: json
+    data: "{\n  \"clientRequestId\": \"{{qaRequestId}}\"\n}"
+runtime:
+  scripts:
+  - type: before-request
+    code: 'const base = bru.getEnvVar("baseUrl");
+
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("Collection
+      này chỉ dùng backend local QA.");
+
+      const token = bru.getSecretVar("qaAccessToken") || bru.getEnvVar("qaAccessToken");
+
+      if (!token) throw new Error("Nhập qaAccessToken ở Secret Variables sau khi login.");
+
+      req.setHeader("Authorization", "Bearer " + token);'
+  - type: tests
+    code: test("HTTP 200", () => expect(res.status).to.equal(200));
+  - type: after-response
+    code: if (res.status < 300) bru.setEnvVar("qaEmailInviteId", res.body.id);
+settings:
+  encodeUrl: true
+  timeout: 30000
+docs: LOCAL QA + Mailpit duy nhất. Ghi invite và queue SMTP; không dùng địa chỉ thật/SMTP
+  production. qaRequestId giữ nguyên khi retry cùng route/body; tạo UUID mới cho thao
+  tác resend. Cooldown 60s/người nhận/dự án, tối đa 10 yêu cầu/giờ/actor. Thu hồi
+  invite và xóa dự án QA sau khi kiểm thử.

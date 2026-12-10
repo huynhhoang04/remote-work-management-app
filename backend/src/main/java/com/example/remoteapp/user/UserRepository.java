@@ -11,6 +11,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    /** Khóa actor để quota SMTP có hiệu lực qua nhiều dự án/thiết bị.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from User u where u.id=:id")
+    Optional<User> lock(java.util.UUID id);
+
     /**
      * Tìm user theo email (không phân biệt hoa/thường).
      *

@@ -6,6 +6,7 @@ import { parseStompBody, realtime } from '../../api/ws';
 import { useSession } from '../../store/session';
 import type { NotificationDto } from '../../types/api';
 import { registerForPushNotifications, unregisterPushNotifications } from '../push/push';
+import { useNotificationPreferences } from '../profile/hooks';
 import { Notifications } from '../push/safeNotifications';
 
 interface PushData {
@@ -34,12 +35,15 @@ function dataOf(notification: NotificationsType.Notification): PushData | undefi
 export function RealtimeBridge() {
   const { isAuthenticated } = useSession();
   const queryClient = useQueryClient();
+  const preferences = useNotificationPreferences(isAuthenticated);
+  useEffect(() => {
+    if (isAuthenticated && preferences.data?.pushEnabled) void registerForPushNotifications();
+  }, [isAuthenticated, preferences.data?.pushEnabled]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
 
     realtime.start();
-    void registerForPushNotifications();
 
     const unsubscribe = realtime.subscribe('/user/queue/notifications', (message) => {
       const notification = parseStompBody<NotificationDto>(message);

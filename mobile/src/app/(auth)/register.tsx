@@ -1,3 +1,4 @@
+import { useSession } from '@/store/session';
 import { router } from 'expo-router';
 import React from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
@@ -20,6 +21,7 @@ import { zodResolver } from '@/utils/zodResolver';
  */
 export default function RegisterScreen() {
   const theme = useTheme();
+  const { pendingInviteCode } = useSession();
   const { show } = useSnackbar();
   const register = useRegister();
 
@@ -36,7 +38,7 @@ export default function RegisterScreen() {
         password: values.password,
       });
       show(STR.auth.registerSuccess);
-      router.replace('/today');
+      router.replace(pendingInviteCode ? `/projects/join?code=${pendingInviteCode}` : '/today');
     } catch (error) {
       const apiError = normalizeError(error);
       if (apiError.code === 'USER_EMAIL_EXISTS') {

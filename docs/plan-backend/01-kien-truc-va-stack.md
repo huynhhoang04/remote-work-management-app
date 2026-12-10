@@ -271,3 +271,10 @@ FileService nhận List<FileScopeAuthorizer>; TaskFileScopeAuthorizer chỉ dùn
 ### Scheduler bot (V11)
 
 ChatReminderService quản lý spec/rule và gọi ConversationAccessService/ProjectPermissionService. Occurrence worker gọi public ChatService.appendBotEvent, ProjectService.memberIdsForSystem và NotificationService.storeOnly trong cùng transaction. ChatService không phụ thuộc reminder service. DeliveryStore dùng transaction REQUIRES_NEW cho claim/kết quả; DeliveryWorker không mở transaction khi gọi WS/FCM. ClockConfig cấp Clock.systemUTC thay được trong test. Spring ApplicationEventPublisher chỉ dùng sự kiện nội bộ sau commit xóa resource, listener gọi lifecycle service hủy pending; không có message broker.
+
+
+### Tích hợp G6: reader hồ sơ và outbox email
+
+`UserProfileController → UserProfileService → UserRepository + ProjectCollaborationService + ConversationAccessService`; không inject reader này vào UserService để tránh vòng user/file/chat. Preference push do UserService sở hữu, NotificationService chỉ gọi public `isPushEnabled`.
+
+EmailInviteService nằm trong module project, gọi public UserService để khóa actor/email khi cần; không truy cập user repository. Lock order project → actor; receipt/quota bền trong PostgreSQL. InviteEmailStore claim/finish REQUIRES_NEW, InviteEmailWorker gọi JavaMailSender ngoài transaction. Scheduler dùng Spring hiện có, không thêm broker/hạ tầng. Public contract và giới hạn ở B3, timeout SMTP 10s.

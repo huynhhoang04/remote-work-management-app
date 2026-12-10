@@ -61,6 +61,7 @@ class FeatureIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        registry.add("app.email-invite.enabled", () -> "false");
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
@@ -75,6 +76,8 @@ class FeatureIntegrationTest {
     @MockBean
     private JavaMailSender mailSender;
 
+    @Autowired private com.example.remoteapp.project.InviteEmailWorker inviteEmailWorker;
+    @Autowired private com.example.remoteapp.project.InviteEmailStore inviteEmailStore;
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private ChatWsController chatWsController;
@@ -84,6 +87,100 @@ class FeatureIntegrationTest {
     @Autowired private com.example.remoteapp.chat.reminder.ChatReminderDeliveryStore botDeliveryStore;
     @org.springframework.boot.test.mock.mockito.SpyBean private com.example.remoteapp.notification.NotificationService notificationService;
     @Autowired @Qualifier("brokerChannel") private AbstractSubscribableChannel brokerChannel;
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @Test
+    void emailInvites_areTargetedIdempotentAndRetrySameCodeOutsideTransaction() throws Exception {
+        String email="email-owner-"+UUID.randomUUID()+"@example.com", target="email-target-"+UUID.randomUUID()+"@example.com", other="email-other-"+UUID.randomUUID()+"@example.com";
+        register(email,"password-123","Owner"); register(target,"password-123","Target");register(other,"password-123","Other");
+        JsonNode owner=login(email,"password-123");String token=owner.get("accessToken").asText(), targetToken=login(target,"password-123").get("accessToken").asText(), otherToken=login(other,"password-123").get("accessToken").asText();
+        String project=createProject(token,"Email project");String url="/api/v1/projects/"+project+"/email-invites";String request=UUID.randomUUID().toString();
+        String body=objectMapper.writeValueAsString(java.util.Map.of("email",target.toUpperCase(),"clientRequestId",request));
+        JsonNode saved=objectMapper.readTree(mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.targetEmail").value(target)).andExpect(jsonPath("$.emailDeliveryState").value("PENDING")).andReturn().getResponse().getContentAsString());
+        mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(saved.get("id").asText()));
+        mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body.replace(target.toUpperCase(),other)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body.replace(request,UUID.randomUUID().toString())))
+            .andExpect(status().isTooManyRequests());
+        String join=objectMapper.writeValueAsString(java.util.Map.of("code",saved.get("code").asText()));
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization","Bearer "+otherToken).contentType(MediaType.APPLICATION_JSON).content(join))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVITE_EMAIL_MISMATCH"));
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization","Bearer "+targetToken).contentType(MediaType.APPLICATION_JSON).content(join)).andExpect(status().isOk());
+        mockMvc.perform(post(url).header("Authorization","Bearer "+targetToken).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        UUID invite=UUID.fromString(saved.get("id").asText());UUID delivery=jdbc.queryForObject("select id from project_invite_emails where invite_id=?",UUID.class,invite);
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("private transport info")).when(mailSender).send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+        inviteEmailWorker.process(delivery);
+        assertThat(jdbc.queryForObject("select state from project_invite_emails where id=?",String.class,delivery)).isEqualTo("FAILED");
+        mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(jsonPath("$.emailDeliveryState").value("FAILED"));
+        jdbc.update("update project_invite_emails set created_at=now()-interval '61 seconds' where id=?",delivery);
+        String resendUrl=url+"/"+invite+"/resend", resendBody="{\"clientRequestId\":\""+UUID.randomUUID()+"\"}";
+        mockMvc.perform(post(resendUrl).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(resendBody))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(saved.get("code").asText())).andExpect(jsonPath("$.emailDeliveryState").value("PENDING"));
+        mockMvc.perform(post(resendUrl).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(resendBody)).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from project_invite_emails where invite_id=?",Integer.class,invite)).isEqualTo(2);
+        UUID retry=jdbc.queryForObject("select id from project_invite_emails where invite_id=? and state='PENDING'",UUID.class,invite);
+        org.mockito.Mockito.doAnswer(invocation -> { assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();return null; })
+            .when(mailSender).send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+        inviteEmailWorker.process(retry);inviteEmailWorker.process(retry);
+        assertThat(jdbc.queryForObject("select state from project_invite_emails where id=?",String.class,retry)).isEqualTo("SENT");
+        String common=createInvite(token,project);
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+common+"\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("OWNER"));
+        org.mockito.Mockito.reset(mailSender);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3 */
+    @Test
+    void emailQuotaPersistsAndRevocationStopsPendingMail() throws Exception {
+        String email="email-quota-"+UUID.randomUUID()+"@example.com";register(email,"password-123","Quota");String token=login(email,"password-123").get("accessToken").asText();String project=createProject(token,"Email quota");
+        String url="/api/v1/projects/"+project+"/email-invites";UUID invite=null;
+        for(int index=0;index<10;index++) {
+            String body=objectMapper.writeValueAsString(java.util.Map.of("email","target"+index+"@example.com","clientRequestId",UUID.randomUUID()));
+            JsonNode result=objectMapper.readTree(mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+            invite=UUID.fromString(result.get("id").asText());
+        }
+        mockMvc.perform(post(url).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(java.util.Map.of("email","one-too-many@example.com","clientRequestId",UUID.randomUUID())))).andExpect(status().isTooManyRequests());
+        mockMvc.perform(delete("/api/v1/projects/"+project+"/invites/"+invite).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
+        UUID delivery=jdbc.queryForObject("select id from project_invite_emails where invite_id=?",UUID.class,invite);inviteEmailWorker.process(delivery);
+        assertThat(jdbc.queryForObject("select state from project_invite_emails where id=?",String.class,delivery)).isEqualTo("CANCELLED");
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4, §E2 */
+    @Test
+    void profilePatchAndGlobalPushPreferencesPersistWithoutLeakingEmail() throws Exception {
+        String email = "profile-" + UUID.randomUUID() + "@example.com";
+        String other = "profile-other-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "Profile"); register(other, "password-123", "Other");
+        JsonNode login = login(email,"password-123"); String token = login.get("accessToken").asText();
+        String otherToken = login(other,"password-123").get("accessToken").asText();
+        String url = "/api/v1/users/me";
+        String expiry = Instant.now().plusSeconds(600).toString();
+        mockMvc.perform(patch(url).header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"aboutMe\":\"About\",\"customStatus\":\"Busy\",\"statusExpiresAt\":\"" + expiry + "\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.customStatus").value("Busy")).andExpect(jsonPath("$.createdAt").isNotEmpty());
+        mockMvc.perform(patch(url).header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Changed\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.aboutMe").value("About")).andExpect(jsonPath("$.customStatus").value("Busy"));
+        mockMvc.perform(patch(url).header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{\"aboutMe\":null,\"customStatus\":null}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.aboutMe").isEmpty()).andExpect(jsonPath("$.statusExpiresAt").isEmpty());
+        mockMvc.perform(patch(url).header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{\"aboutMe\":123}"))
+            .andExpect(status().isBadRequest());
+        String prefs = url + "/notification-preferences";
+        mockMvc.perform(get(prefs).header("Authorization","Bearer " + token)).andExpect(jsonPath("$.pushEnabled").value(true));
+        mockMvc.perform(patch(prefs).header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{\"pushEnabled\":false}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.pushEnabled").value(false));
+        mockMvc.perform(get(prefs).header("Authorization","Bearer " + token)).andExpect(jsonPath("$.pushEnabled").value(false));
+        mockMvc.perform(get(prefs).header("Authorization","Bearer " + otherToken)).andExpect(jsonPath("$.pushEnabled").value(true));
+        String publicUrl = "/api/v1/users/" + login.get("user").get("id").asText() + "/profile";
+        mockMvc.perform(get(publicUrl).header("Authorization","Bearer " + otherToken)).andExpect(status().isForbidden());
+        String project = createProject(token,"Profile project"); String code = createInvite(token,project);
+        mockMvc.perform(post("/api/v1/projects/join").header("Authorization","Bearer " + otherToken).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(publicUrl).header("Authorization","Bearer " + otherToken)).andExpect(status().isOk()).andExpect(jsonPath("$.email").doesNotExist());
+    }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C2 */
     @Test

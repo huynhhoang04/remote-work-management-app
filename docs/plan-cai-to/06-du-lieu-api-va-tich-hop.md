@@ -1,6 +1,6 @@
 # Dữ liệu, API và tích hợp
 
-Tài liệu này mô tả contract dự kiến. Base path tiếp tục là `/api/v1`. DTO thành công trả trực tiếp, lỗi theo `timestamp/status/code/message/path`. Timestamp lưu UTC và truyền ISO-8601 có offset. Controller đọc actor từ `SecurityUtils` và truyền tường minh vào service.
+Tài liệu này ghi contract thiết kế ban đầu. G0–G6 đã có implementation; API/schema thực tế được cập nhật ở `docs/plan-backend/02` và `05` (Flyway V7–V13). Bot lưu spec JSONB chuẩn hóa thay vì integer array weekday; delivery có lease token. Các khác biệt này đã được kiểm thử PostgreSQL và ghi rõ trong đặc tả backend. Base path tiếp tục là `/api/v1`. DTO thành công trả trực tiếp, lỗi theo `timestamp/status/code/message/path`. Timestamp lưu UTC và truyền ISO-8601 có offset. Controller đọc actor từ `SecurityUtils` và truyền tường minh vào service.
 
 ## 1. Schema dự kiến
 

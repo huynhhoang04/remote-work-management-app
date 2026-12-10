@@ -11,7 +11,7 @@ import lombok.Setter;
 
 /**
  * Link mời tham gia dự án (bảng {@code project_invites}) — FR-B03 rút gọn:
- * chỉ còn link/mã mời, không gửi email.
+ * mã chung hoặc lời mời email gắn người nhận.
  *
  * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B3
  * @reference docs/04-thiet-ke-backend.md §1.3 (điểm 3 — B03)
@@ -37,6 +37,9 @@ public class ProjectInvite extends BaseEntity {
     /** Hạn dùng của link (null = không giới hạn). */
     @Column(name = "expires_at")
     private Instant expiresAt;
+
+    @Column(name="target_email",length=255)
+    private String targetEmail;
 
     /** Đã bị thu hồi hay chưa. */
     @Column(name = "revoked", nullable = false)

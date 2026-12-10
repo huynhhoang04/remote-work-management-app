@@ -35,10 +35,17 @@ spring:
     properties:
       # Dev mặc định: mailpit localhost:1025 (mail KHÔNG tới hộp thư thật).
       # SMTP thật: đặt MAIL_SMTP_AUTH=true, MAIL_SMTP_STARTTLS=true, MAIL_FROM=<sender đã xác thực>.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
       mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
 
 app:
+  email-invite:
+    enabled: ${EMAIL_INVITE_ENABLED:true}
+    interval-ms: ${EMAIL_INVITE_INTERVAL_MS:15000}
+    initial-delay-ms: ${EMAIL_INVITE_INITIAL_DELAY_MS:30000}
   chat-reminder:
     enabled: ${CHAT_REMINDER_ENABLED:true}
     interval-ms: ${CHAT_REMINDER_INTERVAL_MS:30000}

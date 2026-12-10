@@ -238,3 +238,12 @@ Deploy sau CI tự chạy migration V11; app cũ vẫn đọc được text fall
 Kiểm deploy: OpenAPI có /conversations/{id}/reminders; tạo lịch một lần trên kênh QA với giờ ít nhất 1–2 phút tới, kiểm card BOT_EVENT và lịch sử SENT, center không trùng khi refresh/retry. Thử pause/resume, finite weekly preview, xóa kênh QA; dùng fixture riêng và dọn dự án sau test. Integration PostgreSQL kiểm cạnh tranh/rollback/grace/lease/retry.
 
 Render free có thể ngủ khi không có truy cập; scheduler chỉ chạy khi process thức. Sau restart các lần quá grace thành SKIPPED, không gửi dồn thông báo cũ. Nếu cần đúng giờ cả lúc vắng truy cập, chạy cùng ứng dụng trên hosting luôn hoạt động; việc thay gói/chi phí là quyết định vận hành riêng. Không tự thêm cron bên ngoài để giữ server thức. Rollback app mobile được, DB migration không đảo ngược và không sửa migration đã chạy; backend rollback phải còn đọc được schema mở rộng và không phát sinh BOT_EVENT sai constraint.
+
+
+### V12/V13 — Profile/push và email invite (10/12/2026)
+
+CI chạy Flyway V1–V13 + Hibernate validate trên PostgreSQL 16. Deploy additive V12 trước V13 được thực thi tự động khi app khởi động. Giữ các cột/bảng mới khi rollback image; không sửa/xóa migration đã chạy. App cũ vẫn đọc được User/Invite DTO có trường bổ sung và dùng mã chung.
+
+Email dùng `MAIL_HOST/PORT/USERNAME/PASSWORD/SMTP_AUTH/SMTP_STARTTLS/FROM` hiện có. `EMAIL_INVITE_ENABLED=true`, `EMAIL_INVITE_INTERVAL_MS=15000`, `EMAIL_INVITE_INITIAL_DELAY_MS=30000` mặc định. Tắt flag dừng gửi, giữ PENDING trong DB. SMTP connect/read/write timeout 10s. Kiểm thử thực hiện bằng Mailpit hoặc mock, không nhập email thật vào fixture. Nếu production chưa cấu hình SMTP thì job FAILED hiển thị trong app; cần cấu hình SMTP hợp lệ để thư ra ngoài.
+
+SENT chỉ xác nhận SMTP chấp nhận. Crash lúc SENDING/lease quá 120s dẫn tới FAILED chưa xác nhận, ADMIN có thể resend cùng mã. Không tự phát lại email có kết quả chưa rõ. `pushEnabled=false` không xóa notification center; FCM vẫn no-op nếu chưa cấu hình/FCM_ENABLED=false. Thiết bị thiếu Firebase native config vẫn đọc center/WS, không coi đó là bằng chứng FCM thực tế đã chạy.

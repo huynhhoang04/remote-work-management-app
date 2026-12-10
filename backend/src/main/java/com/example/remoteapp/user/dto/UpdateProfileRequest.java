@@ -1,18 +1,19 @@
 package com.example.remoteapp.user.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.Set;
 
-/**
- * Request cập nhật hồ sơ (FR-A04) — mọi trường đều tuỳ chọn.
- *
- * @param fullName  họ tên mới (null = giữ nguyên)
- * @param avatarUrl avatar mới (null = giữ nguyên; upload qua module file)
- * @reference docs/plan-backend/02-danh-sach-api.md §3
- */
+/** PATCH phân biệt trường bỏ qua và null để xóa.
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
+@JsonDeserialize(using = ProfilePatchDeserializer.class)
 public record UpdateProfileRequest(
-        @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
-        String fullName,
-
-        @Size(max = 500, message = "Đường dẫn avatar tối đa 500 ký tự")
-        String avatarUrl) {
+        @Size(max = 100) String fullName,
+        @Size(max = 500) String avatarUrl,
+        @Size(max = 500) String aboutMe,
+        @Size(max = 100) String customStatus,
+        Instant statusExpiresAt,
+        @JsonIgnore Set<String> providedFields) {
 }

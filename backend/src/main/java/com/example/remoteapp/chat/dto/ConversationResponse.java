@@ -19,5 +19,5 @@ import java.util.UUID;
 public record ConversationResponse(UUID id, String type, UUID projectId, String name,
                                    UUID lastReadMessageId, long unreadCount,
                                    MessageResponse lastMessage, Instant createdAt, long version, boolean defaultChannel,
-                                   boolean canSend, String sendBlockedReason, boolean muted) {
+                                   boolean canSend, String sendBlockedReason, boolean muted, UUID peerId) {
 }

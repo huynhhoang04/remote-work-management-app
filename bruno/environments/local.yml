@@ -94,3 +94,9 @@ variables:
   - name: qaRuleState
     value: ""
     description: ACTIVE, PAUSED hoặc CANCELLED cho thao tác đổi trạng thái lịch bot.
+  - name: qaInviteEmail
+    value: ""
+    description: Email giả dùng riêng với Mailpit local, không dùng email thật.
+  - name: qaEmailInviteId
+    value: ""
+    description: UUID lời mời email, bắt sau create/resend.

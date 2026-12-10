@@ -63,6 +63,13 @@ export const projectsApi = {
     return api.delete<void>(`/projects/${projectId}/invites/${inviteId}`).then(() => undefined);
   },
 
+  emailInvite(projectId: string, email: string, clientRequestId: string): Promise<InviteDto> {
+    return api.post<InviteDto>(`/projects/${projectId}/email-invites`, { email, clientRequestId }).then((r) => r.data);
+  },
+  resendEmailInvite(projectId: string, inviteId: string, clientRequestId: string): Promise<InviteDto> {
+    return api.post<InviteDto>(`/projects/${projectId}/email-invites/${inviteId}/resend`, { clientRequestId }).then((r) => r.data);
+  },
+
   join(code: string): Promise<ProjectDto> {
     return api.post<ProjectDto>('/projects/join', { code }).then((response) => response.data);
   },

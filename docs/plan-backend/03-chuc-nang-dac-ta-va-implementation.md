@@ -319,3 +319,25 @@ Các đường PATCH task và PATCH assignees dùng chung `updateTask`, khóa ta
 - Delivery worker claim bằng lease 120 giây có token; network chạy ngoài transaction. Ghi WS/push riêng, retry tối đa 3 lần với backoff 1/5 phút; lease token chặn worker cũ ghi đè retry mới. FCM lỗi tạm thời được ném ra cổng pushReliable để retry; no-op/mute/không có token thành SUPPRESSED. Bản ghi DB là nguồn sự thật; crash sau khi FCM nhận có thể khiến push được giao lại, payload có notificationId/occurrenceId cho dedupe.
 - Sự kiện Spring nội bộ sau commit xóa project/channel gọi lifecycle service để hủy cả lịch PAUSED. Không dùng broker. Worker vẫn kiểm resource hiện tại trước khi append và trước external delivery. Thành viên mới ở thời điểm gửi được tính theo membership hiện tại, không mượn quyền của người tạo đã rời.
 - Cấu hình CHAT_REMINDER_ENABLED, INTERVAL_MS, INITIAL_DELAY_MS, BATCH_SIZE, LATE_GRACE_MINUTES có mặc định trong application.yml. Hosting phải chạy thì scheduler mới quét; xem runbook deploy về Render free và SKIPPED.
+
+
+### A4/E2 — Bổ sung hồ sơ và push (cải tổ, 10/12/2026)
+
+- `users.about_me` tối đa 500 ký tự, `custom_status` tối đa 100, `status_expires_at` tùy chọn; GET/auth trả thêm `createdAt`. Hạn bằng hoặc trước hiện tại được ẩn trong DTO, không phải presence online.
+- PATCH giữ trường bị bỏ; null/chuỗi trắng xóa about/status/avatar. Họ tên được gửi phải có 1–100 ký tự. Đổi status nhưng bỏ hạn sẽ bỏ hạn cũ; xóa status xóa luôn hạn. Hạn mới phải ở tương lai. Custom Jackson deserializer giữ presence trên DTO record, service kiểm lại giới hạn.
+- Hồ sơ `/users/{id}/profile` chỉ cho chính mình, đồng đội có dự án hoạt động chung hoặc hai thành viên DIRECT đã có. DTO công khai không chứa email. `UserProfileService` là reader riêng, không inject ngược vào UserService để tránh vòng file/chat.
+- `notification_preferences` unique user, thiếu row mặc định bật; PATCH dùng PostgreSQL upsert nguyên tử. `pushEnabled=false` chặn FCM của mọi loại thông báo trên mọi thiết bị, kể cả delivery bot đang retry. DB notification/unread/WS vẫn được lưu/gửi. Mute từng chat vẫn áp dụng riêng.
+- Mobile kiểm quyền OS trước khi bật, từ chối thì giữ preference server và có nút mở cài đặt thiết bị. Khi resume đọc lại quyền và preference. Tự đăng ký token chỉ khi preference bật và OS đã cho phép; không tự bật lại preference khi OS đổi.
+
+
+### B3 — Lời mời email theo quyết định cải tổ (V13, 10/12/2026)
+
+Phạm vi này được mở lại theo `docs/plan-cai-to/README.md`; mã mời chung tiếp tục hoạt động.
+
+- ADMIN+ tạo email invite với email chuẩn hóa lowercase/trim và `clientRequestId` UUID; mã 12 ký tự, hạn 7 ngày. Email gắn người nhận, join kiểm đúng email tài khoản, không tự join từ link. Mã chung có target_email=null.
+- `project_invite_emails` vừa là outbox SMTP vừa là receipt: unique actor/requestId; SHA-256 gồm thao tác/project/email hoặc inviteId. Retry cùng dữ liệu trả invite hiện tại, không thêm job; dùng lại khóa với dữ liệu khác trả 409. Thu hồi/mất quyền/hết hạn không thể tạo thêm job.
+- Cooldown 60 giây/người nhận/dự án (kể cả actor khác), tối đa 10 **yêu cầu gửi mới** mỗi giờ/actor qua mọi dự án. Request replay không tiêu quota. Ghi yêu cầu/quota trong DB; khóa project rồi actor qua public service user, transaction ngắn. PENDING/SENDING chặn tạo thêm job cùng người nhận. Resend dùng lại invite/code, clientRequestId mới cho thao tác mới.
+- Scheduler mặc định 15s, initial 30s, batch 50; claim `FOR UPDATE SKIP LOCKED` và lease 120s commit trước SMTP. Recheck project/role ADMIN hiện tại, revoke và expiry trước claim; không còn hợp lệ chuyển CANCELLED. Thành công SENT; lỗi SMTP FAILED và trả thông báo chung, không lộ transport/credential.
+- Sau crash lúc SMTP đang gửi, lease hết chuyển FAILED với kết quả chưa xác nhận. Không tự gửi lại trường hợp không chắc chắn (SMTP không có exactly-once); ADMIN chủ động resend cùng mã sau cooldown. Job PENDING còn nguyên sau restart được tiếp tục. SMTP có timeout connect/read/write 10s.
+- Join khóa project trước đọc invite bằng projection projectId, cùng khóa với revoke để không đọc trạng thái revoke cũ; join lặp trả vai trò thật hiện tại (OWNER/ADMIN/MEMBER/VIEWER).
+- Kiểm thử SMTP dùng mock/Mailpit local; không phát thư thử tới người thật. Link mới `remoteapp://projects/join?code=...`; alias `remoteapp://join?code=...` tiếp tục nhận. Mobile giữ mã hợp lệ trong SecureStore qua đăng nhập/khởi động, chỉ tự đi tới form xác nhận; có Bỏ qua lời mời để xóa mã chờ.

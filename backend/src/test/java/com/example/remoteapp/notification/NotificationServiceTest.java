@@ -69,6 +69,7 @@ class NotificationServiceTest {
             saved.setId(UUID.randomUUID());
             return saved;
         });
+        when(userService.isPushEnabled(userId)).thenReturn(true);
         when(userService.listFcmTokens(userId)).thenReturn(List.of("token-1"));
 
         notificationService.notify(userId, NotificationType.TASK_ASSIGNED, "T", "B", "TASK", refId,
@@ -99,6 +100,17 @@ class NotificationServiceTest {
         verify(notificationRepository).save(any());
         verify(messagingTemplate).convertAndSendToUser(eq(userId.toString()), eq("/queue/notifications"), any(Object.class));
         verifyNoInteractions(pushSender);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */
+    @Test
+    void globalPushDisabledStillPersistsAndSendsRealtime() {
+        when(userService.isPushEnabled(userId)).thenReturn(false);
+        notificationService.notify(userId, NotificationType.TASK_ASSIGNED, "T", "B", "TASK", UUID.randomUUID(), null);
+        verify(notificationRepository).save(any());
+        verify(messagingTemplate).convertAndSendToUser(eq(userId.toString()),eq("/queue/notifications"),any(Object.class));
+        verifyNoInteractions(pushSender);
+        verify(userService,never()).listFcmTokens(any());
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §E2 */

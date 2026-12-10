@@ -89,6 +89,25 @@ export const STR = {
     createdOn: 'Tạo ngày',
   },
 
+  emailInvite: {
+    code: 'Mã mời', email: 'Mời qua email', address: 'Email người nhận', send: 'Gửi lời mời',
+    hint: 'Lời mời có hạn 7 ngày và chỉ dành cho tài khoản dùng đúng email này.',
+    queued: 'Đã xếp lịch gửi lời mời', resend: 'Gửi lại', invalid: 'Nhập địa chỉ email hợp lệ',
+    dismiss: 'Bỏ qua lời mời', empty: 'Chưa có lời mời qua email.', cooldown: 'Mỗi người nhận cần chờ 60 giây. Mỗi người gửi tối đa 10 yêu cầu mỗi giờ.',
+    pending: 'Chờ gửi', sending: 'Đang gửi', sent: 'Đã gửi', failed: 'Gửi chưa thành công', cancelled: 'Đã hủy',
+    expired: 'Đã hết hạn', retryAt: 'Có thể gửi lại từ', mismatch: 'Lời mời này dành cho email khác. Đăng nhập đúng tài khoản nhận lời mời.',
+  },
+  account: {
+    settings: 'Cài đặt ứng dụng', editProfile: 'Sửa hồ sơ', editStatus: 'Đặt trạng thái',
+    avatar: 'Đổi ảnh đại diện', about: 'Giới thiệu', aboutEmpty: 'Chưa có lời giới thiệu.',
+    memberSince: 'Tham gia từ', noStatus: 'Bạn đang nghĩ gì?', status: 'Trạng thái của bạn',
+    keepExpiry: 'Giữ hạn hiện tại', expiry: 'Tự xóa trạng thái sau', hour: '1 giờ', fourHours: '4 giờ', today: 'Hôm nay', never: 'Không tự xóa',
+    clearStatus: 'Xóa trạng thái', statusSaved: 'Đã cập nhật trạng thái', profileTitle: 'Hồ sơ thành viên',
+    push: 'Thông báo đẩy', pushHint: 'Áp dụng cho mọi thiết bị. Thông báo trong ứng dụng vẫn được lưu.',
+    pushOn: 'Tắt thông báo đẩy', pushOff: 'Bật thông báo đẩy', deviceBlocked: 'Thiết bị đang chặn thông báo. Mở cài đặt thiết bị để cho phép.',
+    openSettings: 'Mở cài đặt thiết bị', permissionUnavailable: 'Thiết bị này chưa hỗ trợ thông báo đẩy. Bạn vẫn xem được thông báo trong ứng dụng.',
+    pushChanged: 'Đã cập nhật lựa chọn thông báo', nameRequired: 'Nhập họ tên từ 1 đến 100 ký tự', aboutLimit: 'Giới thiệu tối đa 500 ký tự', statusLimit: 'Trạng thái tối đa 100 ký tự',
+  },
   profile: {
     title: 'Hồ sơ',
     accountInfo: 'Thông tin tài khoản',

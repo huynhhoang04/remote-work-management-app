@@ -50,6 +50,16 @@ public class ConversationAccessService {
         this.projects = projects;
     }
 
+    /** Cho xem hồ sơ người từng chat 1-1 kể cả khi không còn dự án chung.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
+    @Transactional(readOnly = true)
+    public boolean hasExistingDirect(UUID first, UUID second) {
+        String key = first.toString().compareTo(second.toString()) < 0 ? first + "_" + second : second + "_" + first;
+        return conversations.findByDirectKey(key).filter(item -> item.getDeletedAt() == null)
+            .filter(item -> members.existsByConversationIdAndUserId(item.getId(), first)
+                && members.existsByConversationIdAndUserId(item.getId(), second)).isPresent();
+    }
+
     /** Quyền tạo nội dung mới, DIRECT mất dự án chung chỉ còn được đọc.
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
     @Transactional(readOnly = true)

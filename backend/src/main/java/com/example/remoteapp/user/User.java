@@ -1,6 +1,7 @@
 package com.example.remoteapp.user;
 
 import com.example.remoteapp.common.BaseEntity;
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -36,6 +37,13 @@ public class User extends BaseEntity {
     /** URL/định danh avatar (upload qua module file). */
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
+
+    @Column(name = "about_me", length = 500)
+    private String aboutMe;
+    @Column(name = "custom_status", length = 100)
+    private String customStatus;
+    @Column(name = "status_expires_at")
+    private Instant statusExpiresAt;
 
     /** Trạng thái tài khoản. */
     @Enumerated(EnumType.STRING)

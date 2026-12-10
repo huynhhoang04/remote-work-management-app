@@ -1,5 +1,7 @@
-import { router } from 'expo-router';
-import React from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect } from 'react';
+import { useSession } from '@/store/session';
+import { normalizeInviteCode } from '@/utils/invite';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { useTheme } from 'react-native-paper';
@@ -20,22 +22,31 @@ import { zodResolver } from '@/utils/zodResolver';
  */
 export default function JoinProjectScreen() {
   const theme = useTheme();
+  const { code } = useLocalSearchParams<{ code?: string }>();
+  const { pendingInviteCode, rememberInvite, clearPendingInvite } = useSession();
+  const initialCode = normalizeInviteCode(code) || pendingInviteCode;
   const { show } = useSnackbar();
   const joinProject = useJoinProject();
 
-  const { control, handleSubmit, setError, formState } = useForm<JoinProjectForm>({
+  const { control, handleSubmit, setError, setValue, formState } = useForm<JoinProjectForm>({
     resolver: zodResolver(joinProjectSchema),
-    defaultValues: { code: '' },
+    defaultValues: { code: initialCode || '' },
   });
 
+  useEffect(() => {
+    if (initialCode) { setValue('code', initialCode); void rememberInvite(initialCode); }
+  }, [initialCode, rememberInvite, setValue]);
   const onSubmit = handleSubmit(async (values) => {
     try {
       const project = await joinProject.mutateAsync(values.code.trim().toUpperCase());
+      await clearPendingInvite();
       show(STR.projects.joined);
       router.replace(`/projects/${project.id}`);
     } catch (error) {
       const apiError = normalizeError(error);
-      if (apiError.code === 'INVITE_INVALID') {
+      if (apiError.code === 'INVITE_EMAIL_MISMATCH') {
+        setError('code', { message: STR.emailInvite.mismatch });
+      } else if (apiError.code === 'INVITE_INVALID') {
         setError('code', { message: STR.projects.invalidInvite });
       } else {
         show(apiError.message);
@@ -57,6 +68,7 @@ export default function JoinProjectScreen() {
             maxLength={12}
           />
           <AppButton label={STR.projects.joinCta} onPress={onSubmit} loading={joinProject.isPending} />
+          {pendingInviteCode ? <AppButton label={STR.emailInvite.dismiss} variant="text" onPress={() => { void clearPendingInvite().then(() => router.replace('/today')); }} /> : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

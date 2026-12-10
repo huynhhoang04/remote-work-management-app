@@ -7,7 +7,7 @@ import { Button, Dialog, IconButton, List, Menu, Portal, Text, TextInput, useThe
 import { chatApi } from '@/api/chat';
 import { tasksApi } from '@/api/tasks';
 import { normalizeError } from '@/api/errors';
-import { InviteCard } from '@/components/InviteCard';
+import { ProjectInviteDialog } from '@/features/projects/ProjectInviteDialog';
 import { RoleChip } from '@/components/RoleChip';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { StateView } from '@/components/StateView';
@@ -38,9 +38,6 @@ export default function ProjectDetailScreen() {
   const boards = useBoards(id);
   const channels = useChannels(id);
   const canManage = project.data?.role === 'OWNER' || project.data?.role === 'ADMIN';
-  const invites = useInvites(id, canManage);
-  const createInvite = useCreateInvite(id);
-  const revokeInvite = useRevokeInvite(id);
   const [inviteVisible, setInviteVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
   const [resource, setResource] = useState<ResourceForm | null>(null);
@@ -137,14 +134,7 @@ export default function ProjectDetailScreen() {
           right={() => canManage ? <IconButton icon="cog-outline" accessibilityLabel={`${STR.projects.manageResource} ${board.name}`} onPress={() => openResource({ kind: 'board', id: board.id, name: board.name, version: board.version, protected: board.defaultBoard })} /> : null} />)}
       </ScrollView>
       <Portal>
-        <Dialog visible={inviteVisible} onDismiss={() => setInviteVisible(false)}>
-          <Dialog.Title>{STR.projects.addMember}</Dialog.Title>
-          <Dialog.Content><InviteCard invite={invites.data?.[0] ?? null} canManage={canManage} creating={createInvite.isPending}
-            onCreate={async () => { try { await createInvite.mutateAsync(undefined); } catch (error) { show(normalizeError(error).message); } }}
-            onCopy={async (code) => { await Clipboard.setStringAsync(code); show(STR.projects.copied); }}
-            onRevoke={async (inviteId) => { try { await revokeInvite.mutateAsync(inviteId); } catch (error) { show(normalizeError(error).message); } }} /></Dialog.Content>
-          <Dialog.Actions><Button onPress={() => setInviteVisible(false)}>{STR.common.close}</Button></Dialog.Actions>
-        </Dialog>
+        {inviteVisible ? <ProjectInviteDialog projectId={id} onDismiss={() => setInviteVisible(false)} /> : null}
         <Dialog visible={Boolean(resource)} dismissable={!saveResource.isPending && !removeResource.isPending} onDismiss={() => setResource(null)}>
           <Dialog.Title>{resource?.kind === 'channel' ? STR.projects.channelName : STR.projects.boardName}</Dialog.Title>
           <Dialog.Content>

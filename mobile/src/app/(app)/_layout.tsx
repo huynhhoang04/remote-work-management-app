@@ -1,5 +1,7 @@
-import { Redirect, Stack } from 'expo-router';
-import React from 'react';
+import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import React, { useEffect } from 'react';
+import { StateView } from '@/components/StateView';
+import { normalizeInviteCode } from '@/utils/invite';
 import { Appbar, useTheme } from 'react-native-paper';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -16,10 +18,11 @@ import { STR } from '@/utils/constants';
  */
 export default function AppLayout() {
   const { isReady, isAuthenticated } = useSession();
-  const theme = useTheme();
+  const { code } = useLocalSearchParams<{ code?: string }>();
+  const invite = normalizeInviteCode(code);
 
   if (!isReady) return null;
-  if (!isAuthenticated) return <Redirect href="/login" />;
+  if (!isAuthenticated) return invite ? <RememberInviteLogin code={invite} /> : <Redirect href="/login" />;
 
   return <AppShell><ApplicationStack /></AppShell>;
 }
@@ -44,4 +47,14 @@ function ApplicationStack() {
       <Stack.Screen name="projects/join" options={{ title: STR.projects.joinTitle }} />
     </Stack>
   );
+}
+
+function RememberInviteLogin({ code }: { code: string }) {
+  const { rememberInvite } = useSession();
+  useEffect(() => {
+    let active = true;
+    void rememberInvite(code).catch(() => undefined).finally(() => { if (active) router.replace('/login'); });
+    return () => { active = false; };
+  }, [code, rememberInvite]);
+  return <StateView status="loading" />;
 }
