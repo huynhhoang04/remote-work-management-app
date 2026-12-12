@@ -13,10 +13,10 @@ import { STR } from '@/utils/constants';
 import { initials } from '@/utils/format';
 import { StateView } from './StateView';
 
-interface Props { projectId: string | null; pathname: string; onProjectChange: (id: string | null) => void; onNavigate: (path: Href) => void; onClose: () => void }
+interface Props { projectId: string | null; pathname: string; onProjectChange: (id: string | null) => void; onNavigate: (path: Href) => void; onClose: () => void; railOnly?: boolean }
 
 /** Cùng rail/kênh cho drawer điện thoại và sidebar tablet, không tạo hai luồng điều hướng. */
-export function NavigationDrawer({ projectId, pathname, onProjectChange, onNavigate, onClose }: Props) {
+export function NavigationDrawer({ projectId, pathname, onProjectChange, onNavigate, onClose, railOnly = false }: Props) {
   const theme = useTheme<AppTheme>();
   const projects = useProjects();
   const conversations = useConversations();
@@ -25,15 +25,15 @@ export function NavigationDrawer({ projectId, pathname, onProjectChange, onNavig
   const chats = conversations.data?.filter((item) => item.type === 'DIRECT') ?? [];
   const recent = [...chats].sort((a, b) => (b.lastMessage?.createdAt ?? b.createdAt).localeCompare(a.lastMessage?.createdAt ?? a.createdAt) || a.id.localeCompare(b.id)).slice(0, 3);
   const channels = conversations.data?.filter((item) => item.type === 'GROUP' && item.projectId === projectId) ?? [];
-  return <SafeAreaView edges={['top', 'bottom']} style={[styles.drawer, { backgroundColor: theme.colors.navigationSurface }]}>
-    <ScrollView style={[styles.rail, { backgroundColor: theme.colors.rail }]} contentContainerStyle={styles.railItems} showsVerticalScrollIndicator={false}>
-      <RailItem icon="message-text-outline" label={STR.navigation.allChats} selected={!active && pathname === '/chat'} badge={chats.reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onProjectChange(null)} />
+  return <SafeAreaView edges={['top', 'bottom']} style={[styles.drawer, { backgroundColor: railOnly ? 'transparent' : theme.colors.navigationSurface }]}>
+    <ScrollView style={[styles.rail, { backgroundColor: theme.colors.rail }, railOnly && styles.roundedRail]} contentContainerStyle={styles.railItems} showsVerticalScrollIndicator={false}>
+      <RailItem icon="message-text-outline" label={STR.navigation.allChats} selected={!active && pathname === '/chat'} badge={chats.reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onNavigate('/chat')} />
       {recent.map((chat) => <RailItem key={chat.id} label={chat.name} badge={chat.unreadCount} selected={pathname === `/chat/${chat.id}`} onPress={() => onNavigate(`/chat/${chat.id}`)} />)}
       <View style={[styles.separator, { backgroundColor: theme.colors.divider }]} />
       {projects.data?.map((project) => <RailItem key={project.id} label={project.name} selected={project.id === projectId} badge={conversations.data?.filter((item) => item.projectId === project.id).reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onProjectChange(project.id)} />)}
       <RailItem icon="plus" label={STR.navigation.addProject} onPress={() => onNavigate('/projects')} />
     </ScrollView>
-    <View style={styles.body}>
+    {!railOnly ? <View style={styles.body}>
       <View style={styles.header}>
         <TouchableRipple style={styles.titleButton} onPress={() => onNavigate(active ? `/projects/${active.id}` : '/chat')} accessibilityLabel={active?.name ?? STR.navigation.allChats}>
           <Text variant="titleMedium" style={styles.title} numberOfLines={2}>{active?.name ?? STR.navigation.allChats}</Text>
@@ -54,7 +54,7 @@ export function NavigationDrawer({ projectId, pathname, onProjectChange, onNavig
             {!chats.length ? <StateView status="empty" icon="message-outline" emptyText={STR.chat.empty} /> : null}
           </>}
         </ScrollView>}
-    </View>
+    </View> : null}
   </SafeAreaView>;
 }
 
@@ -79,6 +79,7 @@ function DrawerRow({ label, icon, selected, badge = 0, onPress }: { label: strin
 }
 const styles = StyleSheet.create({
   drawer: { flex: 1, flexDirection: 'row' }, rail: { width: layout.railWidth, flexGrow: 0 }, railItems: { alignItems: 'center', paddingBottom: spacing.lg, paddingTop: spacing.sm, gap: spacing.xs },
+  roundedRail: { borderRadius: radius.pill, marginVertical: spacing.sm, marginLeft: spacing.xs, overflow: 'hidden' },
   railItem: { width: layout.railWidth }, railTarget: { minHeight: 56, alignItems: 'center', justifyContent: 'center' }, activePill: { position: 'absolute', left: 0, width: spacing.xs, height: spacing.xxl, borderRadius: radius.pill },
   avatar: { width: layout.avatarSize, height: layout.avatarSize, alignItems: 'center', justifyContent: 'center' }, railBadge: { position: 'absolute', right: -spacing.xs, bottom: -spacing.xs }, separator: { height: 1, width: spacing.xxl, marginVertical: spacing.sm },
   body: { flex: 1, minWidth: 0 }, header: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.sm, minHeight: 56 }, titleButton: { flex: 1, borderRadius: radius.sm, minHeight: layout.touchTarget, justifyContent: 'center' }, title: { fontWeight: '700', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm }, close: { margin: 0, width: layout.touchTarget, height: layout.touchTarget },

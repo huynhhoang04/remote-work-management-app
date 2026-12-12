@@ -13,12 +13,13 @@ import { useSnackbar } from '@/components/SnackbarProvider';
 import { StateView } from '@/components/StateView';
 import { removeMessageFromCache, upsertMessageToCache, useConversation, useMarkConversationRead, useMessages, useSendMessage } from '@/features/chat/hooks';
 import { useSession } from '@/store/session';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import type { FileDto, MessageDto, ReactionDto, ReadReceiptDto } from '@/types/api';
 import { STR } from '@/utils/constants';
 import { createClientMessageId } from '@/utils/id';
 import { pickDocument, pickImage } from '@/utils/pickers';
 
+const ALL_EMOJI: { char: string; name: string }[] = require('emoji.json');
 const REACTIONS = [['thumbsup', '👍'], ['heart', '❤️'], ['laugh', '😂'], ['tada', '🎉'], ['eyes', '👀'], ['check', '✅']] as const;
 
 /** Chat căn trái, nhận realtime; gửi HTTP có ACK và idempotency chung với STOMP. */
@@ -177,13 +178,13 @@ export default function ChatRoomScreen() {
       <Dialog visible={attachmentMenu} onDismiss={() => setAttachmentMenu(false)}><Dialog.Title>{STR.chat.attach}</Dialog.Title><Dialog.Content>
         <Button icon="image-outline" onPress={() => { setAttachmentMenu(false); upload.mutate('image'); }}>{STR.chat.choosePhoto}</Button><Button icon="file-outline" onPress={() => { setAttachmentMenu(false); upload.mutate('file'); }}>{STR.chat.chooseFile}</Button>
       </Dialog.Content><Dialog.Actions><Button onPress={() => setAttachmentMenu(false)}>{STR.cancel}</Button></Dialog.Actions></Dialog>
-      <Dialog visible={emoji || Boolean(action)} onDismiss={() => { setEmoji(false); setAction(null); }}>
+      <Dialog visible={emoji || Boolean(action)} onDismiss={() => { setEmoji(false); setAction(null); }} style={[styles.emojiDialog, { backgroundColor: theme.colors.surfaceVariant }]}>
         <Dialog.Title>{action ? STR.chat.reaction : STR.chat.emoji}</Dialog.Title>
-        <Dialog.Content><View style={styles.reactions}>{REACTIONS.map(([key, symbol]) => <Button key={key} disabled={Boolean(action) && readOnly} onPress={() => {
+        <Dialog.Content>{emoji && !action ? <FlatList data={ALL_EMOJI} numColumns={7} initialNumToRender={56} maxToRenderPerBatch={56} style={{ height: 320 }} keyExtractor={(item, index) => `${item.char}-${index}`} renderItem={({ item }) => <Button compact onPress={() => { setText((value) => `${value}${item.char}`); setEmoji(false); }} accessibilityLabel={item.name} labelStyle={styles.emoji}>{item.char}</Button>} /> : <View style={styles.reactions}>{REACTIONS.map(([key, symbol]) => <Button key={key} disabled={Boolean(action) && readOnly} onPress={() => {
           if (action) reaction.mutate({ message: action, key, added: !(action.reactions?.find((item) => item.emojiKey === key)?.userIds.includes(user?.id ?? '')) });
           else setText((value) => `${value}${symbol}`);
           setEmoji(false); setAction(null);
-        }} labelStyle={styles.emoji}>{symbol}</Button>)}</View></Dialog.Content>
+        }} labelStyle={styles.emoji}>{symbol}</Button>)}</View>}</Dialog.Content>
         <Dialog.Actions style={{ flexWrap: 'wrap' }}>{action ? <Button icon="content-copy" onPress={() => void copyMessage(action)}>{STR.copy}</Button> : null}{action && !readOnly ? <Button icon="reply" onPress={() => { setReply(action); setAction(null); }}>{STR.chat.reply}</Button> : null}<Button onPress={() => { setEmoji(false); setAction(null); }}>{STR.common.close}</Button></Dialog.Actions>
       </Dialog>
     </Portal>
@@ -191,6 +192,7 @@ export default function ChatRoomScreen() {
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, list: { padding: spacing.md }, banner: { padding: spacing.md, textAlign: 'center' },
+  emojiDialog: { borderRadius: radius.md, overflow: 'hidden' },
   inline: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md }, drafts: { gap: spacing.sm, padding: spacing.sm },
   composer: { flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.xs },
   input: { flex: 1, maxHeight: 140, backgroundColor: 'transparent' }, jump: { alignSelf: 'center', margin: spacing.sm },

@@ -23,7 +23,7 @@ export default function ChatListScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const sorted = useMemo(() => {
-    const items = conversations.data ?? [];
+    const items = (conversations.data ?? []).filter((item) => item.type === 'DIRECT');
     return [...items].sort((a, b) => {
       const aTime = new Date(a.lastMessage?.createdAt ?? a.createdAt).getTime();
       const bTime = new Date(b.lastMessage?.createdAt ?? b.createdAt).getTime();
@@ -47,7 +47,7 @@ export default function ChatListScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <TabHeader
-        title={STR.chat.title}
+        title={STR.navigation.allChats}
         actions={[{ icon: 'plus', onPress: () => router.push('/chat/new'), accessibilityLabel: STR.chat.newDirect }]}
       />
 

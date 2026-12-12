@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { router, usePathname, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Dimensions, Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Avatar, Badge, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
@@ -30,16 +30,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const isChatRoom = /^\/chat\/[^/]+$/.test(pathname) && pathname !== '/chat/new';
   const activeTab = pathname.startsWith('/profile') || pathname.startsWith('/schedule') || pathname === '/settings' || pathname === '/stats'
     ? '/profile' : pathname === '/deadlines' ? '/deadlines' : pathname === '/notifications' ? '/notifications' : '/today';
   const { user } = useSession();
   const conversations = useConversations();
   const notifications = useUnreadNotificationCount();
   const pendingProject = useRef<string | null | undefined>(undefined);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
   const [visible, setVisible] = useState(false);
+  const [railVisible, setRailVisible] = useState(true);
   const [dockEnabled, setDockEnabled] = useState(true);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const wide = width >= layout.wideBreakpoint;
   const docked = wide && dockEnabled;
   const drawerWidth = Math.min(width - spacing.xxl, layout.drawerMaxWidth);
@@ -48,10 +53,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const scrimStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 + offset.value / drawerWidth) }));
 
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    const show = Keyboard.addListener('keyboardDidShow', (event) => { setKeyboardVisible(true); const alreadyResized = Math.max(0, Dimensions.get('screen').height - Dimensions.get('window').height - insets.bottom); setKeyboardInset(Math.max(0, event.endCoordinates.height - alreadyResized)); });
+    const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboardVisible(false); setKeyboardInset(0); });
     return () => { show.remove(); hide.remove(); };
-  }, []);
+  }, [insets.bottom]);
   useEffect(() => {
     if (visible && pendingProject.current !== undefined) return;
     const projectId = pathname.match(/^\/projects\/([^/]+)/)?.[1];
@@ -78,10 +83,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setVisible(true);
   }, [drawerWidth, offset, wide]);
   const navigation = useMemo(() => ({ openDrawer }), [openDrawer]);
-  const edgeGesture = Gesture.Pan().enabled(!keyboardVisible && !docked)
-    .activeOffsetX(20).failOffsetY([-16, 16])
-    .onTouchesDown((event, manager) => { if ((event.allTouches[0]?.absoluteX ?? width) > layout.drawerEdge) manager.fail(); })
-    .onEnd((event) => { if (event.translationX > 50) runOnJS(openDrawer)(); });
+  const hideRail = useCallback(() => setRailVisible(false), []);
+  const showRail = useCallback(() => setRailVisible(true), []);
+  const onShellTouchStart = useCallback((event: GestureResponderEvent) => {
+    const singleTouch = event.nativeEvent.touches.length === 1;
+    touchStartX.current = singleTouch ? event.nativeEvent.pageX : null;
+    touchStartY.current = singleTouch ? event.nativeEvent.pageY : null;
+  }, []);
+  const shouldCaptureRailSwipe = useCallback((event: GestureResponderEvent) => {
+    const startX = touchStartX.current;
+    const startY = touchStartY.current;
+    if (startX === null || startY === null || docked) return false;
+    const deltaX = event.nativeEvent.pageX - startX;
+    const deltaY = event.nativeEvent.pageY - startY;
+    if (Math.abs(deltaX) < 25 || Math.abs(deltaY) > Math.abs(deltaX)) return false;
+    return deltaX < 0
+      ? railVisible && startX <= layout.railWidth + spacing.xs
+      : !railVisible && startX <= layout.drawerEdge;
+  }, [docked, railVisible]);
+  const onRailSwipeRelease = useCallback((event: GestureResponderEvent) => {
+    const startX = touchStartX.current;
+    const endX = event.nativeEvent.pageX;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (startX === null || docked) return;
+    if (endX - startX < -50 && railVisible && startX <= layout.railWidth + spacing.xs) hideRail();
+    else if (endX - startX > 50 && !railVisible && startX <= layout.drawerEdge) showRail();
+  }, [docked, hideRail, railVisible, showRail]);
   const closeGesture = Gesture.Pan().activeOffsetX(-20).failOffsetY([-16, 16])
     .onUpdate((event) => { offset.value = Math.min(0, event.translationX); })
     .onEnd((event) => {
@@ -112,12 +140,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const panel = <NavigationDrawer projectId={selectedProject} pathname={pathname} onProjectChange={selectProject} onNavigate={navigate} onClose={closeDrawer} />;
 
   return <AppNavigationContext.Provider value={navigation}>
-    <GestureDetector gesture={edgeGesture}>
-      <View style={[styles.shell, { backgroundColor: theme.colors.background }]}>
-        {docked ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : null}
-        <View style={styles.main}>
-          <View style={styles.content}>{children}</View>
-          {!keyboardVisible ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>
+      <View onTouchStart={onShellTouchStart} onMoveShouldSetResponderCapture={shouldCaptureRailSwipe} onResponderRelease={onRailSwipeRelease} onResponderTerminate={() => { touchStartX.current = null; touchStartY.current = null; }} style={[styles.shell, { backgroundColor: theme.colors.background }]}>
+        {docked ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : railVisible ? <View style={{ width: layout.railWidth + spacing.xs }}><NavigationDrawer railOnly projectId={selectedProject} pathname={pathname} onProjectChange={(id) => { selectProject(id); openDrawer(); }} onNavigate={(path) => router.navigate(path)} onClose={closeDrawer} /></View> : null}
+        <View style={[styles.main, Platform.OS === 'android' && keyboardVisible && { paddingBottom: keyboardInset + (isChatRoom ? layout.footerHeight : 0) } ]}>
+          <View style={[styles.content, isChatRoom && !keyboardVisible && { paddingBottom: insets.bottom }]}>{children}</View>
+          {!keyboardVisible && !isChatRoom ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>
             <View style={styles.destinations}>{destinations.map((item) => {
               const selected = activeTab === item.path;
               const badge = item.path === '/notifications' ? notifications.data?.count ?? 0 : 0;
@@ -141,7 +168,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </GestureHandlerRootView>
         </Modal>
       </View>
-    </GestureDetector>
   </AppNavigationContext.Provider>;
 }
 const styles = StyleSheet.create({

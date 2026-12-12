@@ -339,3 +339,8 @@ ProjectInviteDialog tự sở hữu Portal và được mount ngoài Portal củ
 Khi chọn project/DM trong rail của drawer phone, panel đổi ngay; route native stack được thực hiện sau khi Modal đóng (X, scrim, swipe hoặc Back). Nếu chọn kênh/bảng cụ thể thì mở thẳng resource đó, không để route project chờ ghi đè. Khi xoay sang tablet rộng, áp dụng project đang chọn và ghim sidebar. Footer giữ trạng thái mục cha ở trang con (project/task/chat thuộc Home; profile/settings/lịch cá nhân/thống kê cá nhân thuộc Cá nhân).
 
 Firebase Android client config là `mobile/google-services.json` cục bộ, nhận từ Firebase project; `app.config.js` chỉ bật khi file có mặt. Service account chỉ cho backend. Mô tả push không bị giới hạn 5 dòng khi font lớn, switch đặt gần nhãn để dễ thao tác.
+
+
+### Điều chỉnh theo nghiệm thu UI
+
+Rail bo tròn được hiển thị sẵn trên các trang, kể cả khi bàn phím mở; có thể vuốt thu vào và mở lại. Biểu tượng tin nhắn mở trang DIRECT riêng. Phòng chat ẩn footer, Android dùng adjustResize và phần bù theo chiều cao bàn phím Samsung để composer nằm phía trên bàn phím. Nội dung chữ hiển thị không nền; ảnh/tệp có khung độc lập, card bot giữ nền riêng. Bộ chọn emoji composer dùng dữ liệu Unicode đầy đủ, reaction vẫn dùng các key backend hỗ trợ. Bảng công việc hiển thị trạng thái theo chiều dọc, task từng trạng thái cuộn ngang; danh sách vẫn cuộn dọc.

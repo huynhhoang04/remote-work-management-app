@@ -159,9 +159,9 @@ export default function ProjectKanbanScreen() {
           <FilterMenu label={STR.tasks.labels} value={label} options={labelOptions} onSelect={setLabel} />
           {hasFilter ? <Chip icon="close" onPress={clearFilters}>{STR.common.clear}</Chip> : null}
         </ScrollView> : null}
-        <View style={styles.statuses}>{STATUSES.map((status) => <TouchableRipple key={status} accessibilityRole="button" accessibilityState={{ selected: statusFilter === status }} onPress={() => setStatusFilter((current) => current === status ? null : status)} style={[styles.statusButton, { backgroundColor: statusFilter === status ? theme.colors.secondaryContainer : theme.colors.surfaceVariant }]}>
+        {view === 'board' ? <View style={styles.statuses}>{STATUSES.map((status) => <TouchableRipple key={status} accessibilityRole="button" accessibilityState={{ selected: statusFilter === status }} onPress={() => setStatusFilter((current) => current === status ? null : status)} style={[styles.statusButton, { backgroundColor: statusFilter === status ? theme.colors.secondaryContainer : theme.colors.surfaceVariant }]}>
           <View style={styles.statusContent}><View style={[styles.dot, { backgroundColor: statusColors[status] }]} /><Text style={styles.statusLabel}>{STR.tasks.statuses[status]}</Text><Text variant="labelLarge">{filtered.filter((task) => task.status === status).length}</Text></View>
-        </TouchableRipple>)}</View>
+        </TouchableRipple>)}</View> : null}
       </ScrollView>
 
       {tasks.isPending ? (
@@ -179,7 +179,7 @@ export default function ProjectKanbanScreen() {
           <AppButton label={STR.common.clear} icon="filter-off-outline" onPress={clearFilters} />
         </StateView>
       ) : view === 'board' ? (
-        <KanbanBoard tasks={visibleTasks} onOpenTask={openTask} onMoveTask={handleMove} readOnly={!canWrite} onTransfer={setTransferTask} />
+        <ScrollView contentContainerStyle={styles.list}>{sections.map((section) => <View key={section.status}><View style={styles.sectionHeader}><View style={[styles.dot, { backgroundColor: statusColors[section.status] }]} /><Text style={styles.sectionTitle}>{section.title}</Text><Text>{section.data.length}</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>{section.data.map((task) => <View key={task.id} style={{ width: 260 }}><TaskCard task={task} onPress={openTask} onTransfer={canWrite ? setTransferTask : undefined} /></View>)}</ScrollView></View>)}</ScrollView>
       ) : (
         <SectionList
           sections={sections}
@@ -198,6 +198,7 @@ export default function ProjectKanbanScreen() {
           )}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={false}
+          style={{ flex: 1 }}
           refreshControl={
             <RefreshControl
               refreshing={tasks.isRefetching}

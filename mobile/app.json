@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.example.remoteapp",
+      "softwareKeyboardLayoutMode": "resize",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#101F34",
