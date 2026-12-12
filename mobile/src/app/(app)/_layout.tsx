@@ -38,7 +38,7 @@ function ApplicationStack() {
         headerTintColor: theme.colors.onSurface,
         headerTitleStyle: { fontWeight: '600', fontSize: 18 },
         headerShadowVisible: false,
-        headerLeft: () => <View style={{ flexDirection: 'row' }}>{router.canGoBack() ? <Appbar.BackAction onPress={() => router.back()} /> : null}<Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation?.openDrawer} /></View>,
+        headerLeft: () => <View style={{ flexDirection: 'row' }}>{router.canGoBack() ? <Appbar.BackAction onPress={() => router.back()} /> : null}<Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation?.toggleRail} /></View>,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: theme.colors.background },
       }}

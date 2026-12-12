@@ -76,15 +76,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (wide) { setDockEnabled(false); setVisible(false); return; }
     offset.value = withTiming(-drawerWidth, { duration: motion.drawerClose }, (finished) => { if (finished) runOnJS(finishClose)(); });
   }, [drawerWidth, finishClose, offset, wide]);
+  const toggleRail = useCallback(() => {
+    Keyboard.dismiss();
+    setRailVisible((current) => !current);
+  }, []);
+  const navigation = useMemo(() => ({ toggleRail }), [toggleRail]);
+  const hideRail = useCallback(() => setRailVisible(false), []);
+  const showRail = useCallback(() => setRailVisible(true), []);
   const openDrawer = useCallback(() => {
     Keyboard.dismiss();
     if (wide) { setDockEnabled(true); return; }
     offset.value = -drawerWidth;
     setVisible(true);
   }, [drawerWidth, offset, wide]);
-  const navigation = useMemo(() => ({ openDrawer }), [openDrawer]);
-  const hideRail = useCallback(() => setRailVisible(false), []);
-  const showRail = useCallback(() => setRailVisible(true), []);
   const onShellTouchStart = useCallback((event: GestureResponderEvent) => {
     const singleTouch = event.nativeEvent.touches.length === 1;
     touchStartX.current = singleTouch ? event.nativeEvent.pageX : null;
@@ -141,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return <AppNavigationContext.Provider value={navigation}>
       <View onTouchStart={onShellTouchStart} onMoveShouldSetResponderCapture={shouldCaptureRailSwipe} onResponderRelease={onRailSwipeRelease} onResponderTerminate={() => { touchStartX.current = null; touchStartY.current = null; }} style={[styles.shell, { backgroundColor: theme.colors.background }]}>
-        {docked ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : railVisible ? <View style={{ width: layout.railWidth + spacing.xs }}><NavigationDrawer railOnly projectId={selectedProject} pathname={pathname} onProjectChange={(id) => { selectProject(id); openDrawer(); }} onNavigate={(path) => router.navigate(path)} onClose={closeDrawer} /></View> : null}
+        {docked ? railVisible ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : null : railVisible ? <View style={{ width: layout.railWidth + spacing.xs, marginBottom: !keyboardVisible && !isChatRoom ? layout.footerHeight : 0 }}><NavigationDrawer railOnly projectId={selectedProject} pathname={pathname} onProjectChange={(id) => { selectProject(id); openDrawer(); }} onNavigate={(path) => router.navigate(path)} onClose={closeDrawer} /></View> : null}
         <View style={[styles.main, Platform.OS === 'android' && keyboardVisible && { paddingBottom: keyboardInset + (isChatRoom ? layout.footerHeight : 0) } ]}>
           <View style={[styles.content, isChatRoom && !keyboardVisible && { paddingBottom: insets.bottom }]}>{children}</View>
           {!keyboardVisible && !isChatRoom ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>

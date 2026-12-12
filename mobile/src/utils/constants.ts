@@ -7,7 +7,7 @@ export const STR = {
   navigation: {
     calendarShort: 'Lịch',
     home: 'Trang chủ', deadlines: 'Lịch deadline', personal: 'Cá nhân',
-    openMenu: 'Mở danh sách dự án', closeMenu: 'Đóng danh sách dự án',
+    openMenu: 'Ẩn hoặc hiện thanh điều hướng', closeMenu: 'Đóng danh sách dự án',
     recentChats: 'Trò chuyện gần đây', allChats: 'Tin nhắn cá nhân',
     addProject: 'Tạo hoặc tham gia dự án', channels: 'Kênh chat', boards: 'Bảng công việc',
     settings: 'Cài đặt ứng dụng', appearance: 'Giao diện', dark: 'Tối', light: 'Sáng',

@@ -3,7 +3,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, FlatList, Linking, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, Dialog, IconButton, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, Dialog, IconButton, Portal, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
 import { chatApi } from '@/api/chat';
 import { filesApi } from '@/api/files';
 import { ApiError, normalizeError } from '@/api/errors';
@@ -180,7 +180,7 @@ export default function ChatRoomScreen() {
       </Dialog.Content><Dialog.Actions><Button onPress={() => setAttachmentMenu(false)}>{STR.cancel}</Button></Dialog.Actions></Dialog>
       <Dialog visible={emoji || Boolean(action)} onDismiss={() => { setEmoji(false); setAction(null); }} style={[styles.emojiDialog, { backgroundColor: theme.colors.surfaceVariant }]}>
         <Dialog.Title>{action ? STR.chat.reaction : STR.chat.emoji}</Dialog.Title>
-        <Dialog.Content>{emoji && !action ? <FlatList data={ALL_EMOJI} numColumns={7} initialNumToRender={56} maxToRenderPerBatch={56} style={{ height: 320 }} keyExtractor={(item, index) => `${item.char}-${index}`} renderItem={({ item }) => <Button compact onPress={() => { setText((value) => `${value}${item.char}`); setEmoji(false); }} accessibilityLabel={item.name} labelStyle={styles.emoji}>{item.char}</Button>} /> : <View style={styles.reactions}>{REACTIONS.map(([key, symbol]) => <Button key={key} disabled={Boolean(action) && readOnly} onPress={() => {
+        <Dialog.Content>{emoji && !action ? <FlatList data={ALL_EMOJI} numColumns={7} initialNumToRender={56} maxToRenderPerBatch={56} style={styles.emojiGrid} columnWrapperStyle={styles.emojiRow} keyExtractor={(item, index) => `${item.char}-${index}`} renderItem={({ item }) => <TouchableRipple onPress={() => { setText((value) => `${value}${item.char}`); setEmoji(false); }} accessibilityLabel={item.name} style={styles.emojiCell}><Text style={styles.emoji}>{item.char}</Text></TouchableRipple>} /> : <View style={styles.reactions}>{REACTIONS.map(([key, symbol]) => <Button key={key} disabled={Boolean(action) && readOnly} onPress={() => {
           if (action) reaction.mutate({ message: action, key, added: !(action.reactions?.find((item) => item.emojiKey === key)?.userIds.includes(user?.id ?? '')) });
           else setText((value) => `${value}${symbol}`);
           setEmoji(false); setAction(null);
@@ -193,6 +193,7 @@ export default function ChatRoomScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, list: { padding: spacing.md }, banner: { padding: spacing.md, textAlign: 'center' },
   emojiDialog: { borderRadius: radius.md, overflow: 'hidden' },
+  emojiGrid: { height: 320, width: '100%' }, emojiRow: { width: '100%' }, emojiCell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md }, drafts: { gap: spacing.sm, padding: spacing.sm },
   composer: { flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.xs },
   input: { flex: 1, maxHeight: 140, backgroundColor: 'transparent' }, jump: { alignSelf: 'center', margin: spacing.sm },

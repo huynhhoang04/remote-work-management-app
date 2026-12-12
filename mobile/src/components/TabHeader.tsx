@@ -30,7 +30,7 @@ export function TabHeader({ title, subtitle, actions }: Props) {
       statusBarHeight={undefined}
       elevated={false}
     >
-      {navigation ? <Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation.openDrawer} /> : null}
+      {navigation ? <Appbar.Action icon="menu" accessibilityLabel={STR.navigation.openMenu} onPress={navigation.toggleRail} /> : null}
       {subtitle ? (
         <View style={{ flex: 1, paddingHorizontal: spacing.md }}>
           <Text variant="titleLarge" style={styles.title} numberOfLines={1}>
