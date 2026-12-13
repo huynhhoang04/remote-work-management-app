@@ -20,7 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Quản trị lịch bot theo quyền kênh, khóa rule trước khi sửa occurrence.
- * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
 @Service
 public class ChatReminderService {
     private final ChatReminderRuleRepository rules;
@@ -33,7 +34,8 @@ public class ChatReminderService {
     private final ObjectMapper json;
     private final org.springframework.messaging.simp.SimpMessagingTemplate messaging;
 
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     public ChatReminderService(ChatReminderRuleRepository rules, ChatReminderOccurrenceRepository occurrences,
             ChatReminderDeliveryRepository deliveries, ConversationAccessService access, ProjectPermissionService permissions,
             ReminderCalculator calculator, AuditService audit, ObjectMapper json, org.springframework.messaging.simp.SimpMessagingTemplate messaging) {
@@ -41,14 +43,16 @@ public class ChatReminderService {
         this.access = access; this.permissions = permissions; this.calculator = calculator; this.audit = audit; this.json = json; this.messaging = messaging;
     }
 
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(readOnly=true)
     public List<ReminderResponse> list(UUID channelId, UUID actorId) {
         requireChannel(channelId, actorId, ProjectRole.VIEWER);
         return rules.findByConversationIdOrderByCreatedAtDesc(channelId).stream().map(this::response).toList();
     }
 
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(readOnly=true)
     public ReminderCalculator.Preview preview(UUID channelId, UUID actorId, ReminderRequest request) {
         requireChannel(channelId, actorId, ProjectRole.ADMIN);
@@ -56,7 +60,8 @@ public class ChatReminderService {
     }
 
     /** Receipt create kiểm trước điều kiện tương lai, retry sau giờ gửi vẫn trả rule cũ.
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional
     public ReminderResponse create(UUID channelId, UUID actorId, ReminderRequest request) {
         UUID projectId = access.requireChannelForUpdate(channelId, actorId, ProjectRole.ADMIN);
@@ -81,7 +86,8 @@ public class ChatReminderService {
     }
 
     /** Thay revision tương lai, giữ nguyên message và occurrence đã xử lý.
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional
     public ReminderResponse update(UUID channelId, UUID ruleId, UUID actorId, ReminderRequest request) {
         requireChannel(channelId, actorId, ProjectRole.ADMIN);
@@ -99,7 +105,8 @@ public class ChatReminderService {
         return result;
     }
 
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional
     public ReminderResponse changeState(UUID channelId, UUID ruleId, UUID actorId, String state, Long version) {
         requireChannel(channelId, actorId, ProjectRole.ADMIN);
@@ -117,7 +124,8 @@ public class ChatReminderService {
     }
 
     /** Lịch sử occurrence có phân trang; trạng thái giao theo user chỉ ADMIN+ được xem.
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(readOnly=true)
     public Page<OccurrenceResponse> history(UUID channelId, UUID ruleId, UUID actorId, Pageable pageable) {
         requireChannel(channelId, actorId, ProjectRole.ADMIN);
@@ -136,7 +144,8 @@ public class ChatReminderService {
         };
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
             org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization() {
-                /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+                /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
                 @Override public void afterCommit() { dispatch.run(); }
             });
         } else dispatch.run();

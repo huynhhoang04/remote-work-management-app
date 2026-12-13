@@ -274,3 +274,11 @@ Người dùng đã cung cấp service account base64. Đã xác định đây l
 Drawer phone đã sửa để chọn rail giữ panel, đóng panel mới điều hướng project/DM; chọn kênh/bảng thì ưu tiên resource cụ thể. Footer trang con giữ mục cha. Mô tả push không cắt ở font lớn, switch nằm cạnh nhãn. Typecheck + **79 mobile tests/19 suites** và **144 backend tests** tiếp tục xanh.
 
 Đang build/cài APK Firebase và kiểm push background; trạng thái FCM_ENABLED/credential trên Render đã được hỏi để xác nhận (Blueprint mặc định false). Build native đầu chạm Metaspace; retry dùng heap 3 GiB, metaspace 1 GiB và 2 workers, không đổi cấu hình hạ tầng.
+
+
+### Hoàn thiện lịch và bot (13/12/2026)
+
+- Deadline DTO trả thêm `boardId/boardName`; lịch deadline có bộ lọc dự án và card hiển thị cả dự án lẫn bảng.
+- Lịch cá nhân đánh dấu mọi sự kiện giao nhau theo khoảng nửa mở; picker hiển thị thời điểm kiểm tra và tiếp tục giao việc khi refetch availability lỗi.
+- Màn quản lý lịch bot hiển thị số lần hủy; lịch sử hiển thị lỗi giao. Tài liệu API deadline và cấu hình scheduler trên Render đã được đồng bộ.
+- Kiểm tra: backend `./mvnw test` đạt **144/144**, không skip Docker; mobile TypeScript xanh và Jest **80/80**, 20 suite.

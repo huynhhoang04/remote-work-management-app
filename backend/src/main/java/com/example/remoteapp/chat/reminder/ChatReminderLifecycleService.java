@@ -7,19 +7,23 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Hủy occurrence tương lai khi resource sở hữu bị xóa, kể cả rule đang PAUSED.
- * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
 @Service
 public class ChatReminderLifecycleService {
     private final ChatReminderRuleRepository rules;
     private final ChatReminderOccurrenceRepository occurrences;
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     public ChatReminderLifecycleService(ChatReminderRuleRepository rules, ChatReminderOccurrenceRepository occurrences) { this.rules=rules; this.occurrences=occurrences; }
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void cancelConversation(UUID channelId) {
         for (var id : rules.idsForConversation(channelId)) cancel(id);
     }
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void cancelProject(UUID projectId) {
         for (var id : rules.liveIdsForProject(projectId)) cancel(id);

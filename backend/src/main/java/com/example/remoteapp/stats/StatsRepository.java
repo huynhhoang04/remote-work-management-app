@@ -111,16 +111,19 @@ public class StatsRepository {
      */
     public List<DeadlineResponse> findDeadlines(UUID userId, Instant from, Instant to, boolean includeDone) {
         return jdbcTemplate.query("""
-                select t.id, t.project_id, p.name project_name, t.title, t.status, t.priority, t.deadline
+                select t.id, t.project_id, p.name project_name, t.board_id, b.name board_name,
+                       t.title, t.status, t.priority, t.deadline
                 from tasks t
                 join task_assignees ta on ta.task_id = t.id
                 join projects p on p.id = t.project_id and p.deleted_at is null
+                join task_boards b on b.id = t.board_id and b.deleted_at is null
                 join project_members pm on pm.project_id = p.id and pm.user_id = ta.user_id
                 where ta.user_id = ? and t.deleted_at is null and t.parent_task_id is null
                   and t.deadline >= ? and t.deadline < ? and (? or t.status <> 'DONE')
                 order by t.deadline, t.id
                 """, (rs, rowNum) -> new DeadlineResponse(rs.getObject("id", UUID.class),
                 rs.getObject("project_id", UUID.class), rs.getString("project_name"),
+                rs.getObject("board_id", UUID.class), rs.getString("board_name"),
                 rs.getString("title"), rs.getString("status"), rs.getString("priority"),
                 rs.getTimestamp("deadline").toInstant()), userId, Timestamp.from(from),
                 Timestamp.from(to), includeDone);

@@ -10,7 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** Quét DB trong cùng modular monolith, từng lần gửi có transaction riêng.
- * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md §6 */
 @Component
 @ConditionalOnProperty(name="app.chat-reminder.enabled", havingValue="true", matchIfMissing=true)
 public class ChatReminderScheduler {

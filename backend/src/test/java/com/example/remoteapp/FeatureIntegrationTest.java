@@ -334,7 +334,9 @@ class FeatureIntegrationTest {
         mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
                 .param("from", from).param("to", to))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].projectName").value("Calendar project"));
+                .andExpect(jsonPath("$[0].projectName").value("Calendar project"))
+                .andExpect(jsonPath("$[0].boardId").isNotEmpty())
+                .andExpect(jsonPath("$[0].boardName").value("Công việc chung"));
         mockMvc.perform(get("/api/v1/me/deadlines").header("Authorization", "Bearer " + token)
                 .param("from", "2026-12-15T12:00:00Z").param("to", "2026-12-15T12:00:01Z"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));

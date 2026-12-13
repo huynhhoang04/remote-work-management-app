@@ -131,7 +131,7 @@ Free/busy chỉ trả khoảng giờ cho các target còn trong cùng project. T
 
 | Method & Path | Quyền | Response (chính) |
 |---|---|---|
-| `GET /me/deadlines?from=&to=&includeDone=false` | Bearer | `[{id,projectId,projectName,title,status,priority,deadline}]`, khoảng nửa mở tối đa 93 ngày, chỉ task của mình trong dự án còn tham gia |
+| `GET /me/deadlines?from=&to=&includeDone=false` | Bearer | `[{id,projectId,projectName,boardId,boardName,title,status,priority,deadline}]`, khoảng nửa mở tối đa 93 ngày, chỉ task của mình trong dự án còn tham gia |
 | `GET /me/today` | Bearer | `{overdueTasks, dueTodayTasks, upcomingTasks (7 ngày), todayEvents}` |
 | `GET /me/stats?from=&to=` | Bearer | `{completedPerDay: [], completedPerWeek: [], completedPerMonth: [], onTimeRate}` |
 | `GET /projects/{id}/stats` | Member+ | `{totalTasks, perStatus: {}, percentDone, overdueCount, perMember: [{userId, total, done}]}` |

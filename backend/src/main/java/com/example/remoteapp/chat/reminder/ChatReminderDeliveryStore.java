@@ -8,17 +8,20 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Claim/ghi kết quả bằng transaction ngắn, lease token chặn worker cũ ghi đè lần retry mới.
- * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
 @Service
 public class ChatReminderDeliveryStore {
     private final ChatReminderDeliveryRepository deliveries;
     private final ChatReminderOccurrenceRepository occurrences;
     private final Clock clock;
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     public ChatReminderDeliveryStore(ChatReminderDeliveryRepository deliveries, ChatReminderOccurrenceRepository occurrences, Clock clock) {
         this.deliveries=deliveries; this.occurrences=occurrences; this.clock=clock;
     }
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public Job claim(UUID id) {
         ChatReminderDelivery delivery = deliveries.tryLock(id).orElse(null);
@@ -33,14 +36,16 @@ public class ChatReminderDeliveryStore {
         delivery.setLeaseUntil(now.plusSeconds(120)); delivery.setLeaseToken(token);
         return new Job(id, token, delivery.getOccurrenceId(), delivery.getUserId(), delivery.getNotificationId(), occurrence.getMessageId(), occurrence.getConversationId(), delivery.getWsState(), delivery.getPushState());
     }
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void recordChannel(Job job, boolean ws, DeliveryChannelState state) {
         ChatReminderDelivery delivery = locked(job);
         if (delivery == null) return;
         if (ws) delivery.setWsState(state); else delivery.setPushState(state);
     }
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void finish(Job job, String failure) {
         ChatReminderDelivery delivery = locked(job);
@@ -54,7 +59,8 @@ public class ChatReminderDeliveryStore {
         return deliveries.tryLock(job.id()).filter(delivery -> delivery.getState() == DeliveryState.PROCESSING && job.leaseToken().equals(delivery.getLeaseToken())).orElse(null);
     }
     /** Snapshot tách entity khỏi transaction trước khi gọi network.
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     public record Job(UUID id, UUID leaseToken, UUID occurrenceId, UUID userId, UUID notificationId, UUID messageId,
             UUID conversationId, DeliveryChannelState wsState, DeliveryChannelState pushState) { }
 }

@@ -17,7 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Mỗi occurrence một transaction, thứ tự khóa rule → occurrence → conversation.
- * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+ * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
 @Service
 public class ChatReminderOccurrenceWorker {
     private final ChatReminderRuleRepository rules;
@@ -29,7 +30,8 @@ public class ChatReminderOccurrenceWorker {
     private final NotificationService notifications;
     private final Clock clock;
     private final long graceMinutes;
-    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     public ChatReminderOccurrenceWorker(ChatReminderRuleRepository rules, ChatReminderOccurrenceRepository occurrences,
             ChatReminderDeliveryRepository deliveries, ConversationAccessService access, ChatService chat,
             ProjectService projects, NotificationService notifications, Clock clock,
@@ -39,7 +41,8 @@ public class ChatReminderOccurrenceWorker {
     }
 
     /** Không gọi FCM/WS trong transaction này; message/notification/delivery commit cùng nhau.
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3
+ * @reference docs/plan-cai-to/05-bot-thong-bao-theo-lich.md */
     @Transactional
     public void process(UUID occurrenceId) {
         UUID ruleId = occurrences.ruleId(occurrenceId).orElse(null);
