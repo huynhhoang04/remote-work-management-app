@@ -258,8 +258,8 @@ Conversation bổ sung canSend/sendBlockedReason/muted; Message bổ sung kind (
 |---|---|---|
 | GET /conversations/{id}/reminders | Member mọi role | Reminder DTO[] có spec/state/revision/version, pending/sent/skipped/cancelled count, nextSendAt |
 | POST /conversations/{id}/reminders/preview | ADMIN+ | Spec → spec chuẩn hóa, total, occurrences[{eventAt,sendAt,offset,ambiguousTime}] |
-| POST /conversations/{id}/reminders | ADMIN+ | Spec + clientRequestId → 201 Reminder DTO, retry cùng body/id trả cùng rule |
-| PATCH /conversations/{id}/reminders/{ruleId} | ADMIN+ | Spec đầy đủ + version → revision mới, hủy pending cũ |
+| POST /conversations/{id}/reminders | ADMIN+ | Spec + state (ACTIVE/PAUSED, mặc định ACTIVE) + clientRequestId → 201 Reminder DTO, retry cùng body/state/id trả cùng rule |
+| PATCH /conversations/{id}/reminders/{ruleId} | ADMIN+ | Spec đầy đủ + state tùy chọn + version → revision mới, hủy pending cũ |
 | PATCH /conversations/{id}/reminders/{ruleId}/state | ADMIN+ | {state:ACTIVE/PAUSED/CANCELLED,version} |
 | GET /conversations/{id}/reminders/{ruleId}/occurrences?page=&size= | ADMIN+ | Page occurrence, timezone/offset bất biến theo revision và delivery states |
 

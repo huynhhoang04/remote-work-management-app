@@ -28,6 +28,7 @@ http:
         ],
         "weekCount": 6,
         "leadMinutes": 15,
+        "state": "ACTIVE",
         "version": 0
       }
 runtime:

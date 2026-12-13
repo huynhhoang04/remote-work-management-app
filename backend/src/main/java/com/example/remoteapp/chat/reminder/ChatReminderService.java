@@ -67,16 +67,19 @@ public class ChatReminderService {
         UUID projectId = access.requireChannelForUpdate(channelId, actorId, ProjectRole.ADMIN);
         if (request.clientRequestId() == null) throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Thiếu mã yêu cầu tạo lịch");
         ReminderSpec spec = calculator.normalize(request.spec());
-        String hash = hash(spec);
+        RuleState requestedState = requestState(request.state());
+        String hash = hash(spec, requestedState);
         ChatReminderRule existing = rules.findByConversationIdAndCreatedByAndClientRequestId(channelId, actorId, request.clientRequestId()).orElse(null);
         if (existing != null) {
-            if (!hash.equals(existing.getRequestHash())) throw new AppException(ErrorCode.IDEMPOTENCY_KEY_REUSED, "Mã tạo lịch đã dùng cho nội dung khác");
+            if (!hash.equals(existing.getRequestHash()) || existing.getState() != requestedState)
+                throw new AppException(ErrorCode.IDEMPOTENCY_KEY_REUSED, "Mã tạo lịch đã dùng cho nội dung khác");
             return response(existing);
         }
         var preview = calculator.calculate(spec);
         ChatReminderRule rule = new ChatReminderRule();
         rule.setConversationId(channelId); rule.setProjectId(projectId); rule.setCreatedBy(actorId); rule.setUpdatedBy(actorId);
         rule.setSpec(spec); rule.setClientRequestId(request.clientRequestId()); rule.setRequestHash(hash);
+        rule.setState(requestedState);
         rules.saveAndFlush(rule);
         generate(rule, preview);
         audit.record(actorId, projectId, AuditAction.CHAT_REMINDER_CREATED, "CHAT_REMINDER", rule.getId(), "channelId=" + channelId);
@@ -97,6 +100,7 @@ public class ChatReminderService {
         occurrences.cancelPending(ruleId, "Đã thay quy tắc");
         rule.setRevision(rule.getRevision() + 1); rule.setSpec(preview.spec()); rule.setUpdatedBy(actorId);
         if (rule.getState() == RuleState.COMPLETED) rule.setState(RuleState.ACTIVE);
+        if (request.state() != null) rule.setState(requestState(request.state()));
         rules.saveAndFlush(rule);
         generate(rule, preview);
         audit.record(actorId, rule.getProjectId(), AuditAction.CHAT_REMINDER_UPDATED, "CHAT_REMINDER", ruleId, "revision=" + rule.getRevision());
@@ -151,6 +155,17 @@ public class ChatReminderService {
         } else dispatch.run();
     }
 
+    private RuleState requestState(String value) {
+        if (value == null || value.isBlank()) return RuleState.ACTIVE;
+        try {
+            RuleState state = RuleState.valueOf(value);
+            if (state == RuleState.ACTIVE || state == RuleState.PAUSED) return state;
+        } catch (IllegalArgumentException ignored) {
+            // Rơi xuống lỗi nghiệp vụ chuẩn.
+        }
+        throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Trạng thái mới phải là Hoạt động hoặc Tạm dừng");
+    }
+
     private UUID requireChannel(UUID channelId, UUID actorId, ProjectRole role) {
         access.requireReadable(channelId, actorId);
         UUID projectId = access.activeChannelProject(channelId);
@@ -177,8 +192,11 @@ public class ChatReminderService {
                 occurrences.countByRuleIdAndState(rule.getId(), OccurrenceState.SKIPPED), occurrences.countByRuleIdAndState(rule.getId(), OccurrenceState.CANCELLED),
                 occurrences.findFirstByRuleIdAndStateOrderBySendAtAsc(rule.getId(), OccurrenceState.PENDING).map(ChatReminderOccurrence::getSendAt).orElse(null), rule.getCreatedAt());
     }
-    private String hash(ReminderSpec spec) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(spec))); }
+    private String hash(ReminderSpec spec, RuleState state) {
+        try {
+            var value = json.createObjectNode().putPOJO("spec", spec).put("state", state.name());
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value)));
+        }
         catch (NoSuchAlgorithmException | JsonProcessingException error) { throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Không xử lý được quy tắc lịch"); }
     }
 }
