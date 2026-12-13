@@ -22,7 +22,10 @@ export default function ReminderHistoryScreen() {
     {!items.length?<StateView status="empty" emptyText={STR.bot.noHistory}/>:items.map((item)=><View key={item.id} style={[styles.card,{backgroundColor:theme.colors.surfaceVariant}]}>
       <Text variant="titleMedium">{labels[item.state]}</Text><Text>{STR.bot.eventAt}: {formatZonedTime(item.eventAt,item.timezone)}</Text><Text>{STR.bot.sendAt}: {formatZonedTime(item.sendAt,item.timezone)}</Text><Text>{item.timezone} ({item.offset}) · {STR.bot.revision} {item.revision}</Text>
       {item.reason?<Text style={{color:theme.colors.onSurfaceVariant}}>{item.reason}</Text>:null}
-      {item.deliveries.some((delivery)=>delivery.state==='FAILED'||delivery.state==='RETRY')?<Text style={{color:theme.colors.error}}>{STR.bot.deliveryFailure}</Text>:null}
+      {item.deliveries.some((delivery)=>delivery.state==='FAILED'||delivery.state==='RETRY')?<>
+        <Text style={{color:theme.colors.error}}>{STR.bot.deliveryFailure}</Text>
+        {[...new Set(item.deliveries.map((delivery)=>delivery.lastError).filter((error): error is string => Boolean(error)))].map((error)=><Text key={error} variant="bodySmall" style={{color:theme.colors.onSurfaceVariant}}>{error}</Text>)}
+      </>:null}
     </View>)}
     {history.hasNextPage?<Button loading={history.isFetchingNextPage} onPress={()=>void history.fetchNextPage()}>{STR.chat.loadMore}</Button>:null}
   </ScrollView></View>;

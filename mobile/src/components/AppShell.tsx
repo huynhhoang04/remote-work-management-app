@@ -142,28 +142,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [wide]);
 
   const panel = <NavigationDrawer projectId={selectedProject} pathname={pathname} onProjectChange={selectProject} onNavigate={navigate} onClose={closeDrawer} />;
+  const footerVisible = !keyboardVisible && !isChatRoom;
 
   return <AppNavigationContext.Provider value={navigation}>
       <View onTouchStart={onShellTouchStart} onMoveShouldSetResponderCapture={shouldCaptureRailSwipe} onResponderRelease={onRailSwipeRelease} onResponderTerminate={() => { touchStartX.current = null; touchStartY.current = null; }} style={[styles.shell, { backgroundColor: theme.colors.background }]}>
-        {docked ? railVisible ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : null : railVisible ? <View style={{ width: layout.railWidth + spacing.xs, marginBottom: !keyboardVisible && !isChatRoom ? layout.footerHeight : 0 }}><NavigationDrawer railOnly projectId={selectedProject} pathname={pathname} onProjectChange={(id) => { selectProject(id); openDrawer(); }} onNavigate={(path) => router.navigate(path)} onClose={closeDrawer} /></View> : null}
-        <View style={[styles.main, Platform.OS === 'android' && keyboardVisible && { paddingBottom: keyboardInset + (isChatRoom ? layout.footerHeight : 0) } ]}>
-          <View style={[styles.content, isChatRoom && !keyboardVisible && { paddingBottom: insets.bottom }]}>{children}</View>
-          {!keyboardVisible && !isChatRoom ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>
-            <View style={styles.destinations}>{destinations.map((item) => {
-              const selected = activeTab === item.path;
-              const badge = item.path === '/notifications' ? notifications.data?.count ?? 0 : 0;
-              return <TouchableRipple key={String(item.path)} style={styles.destination} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)}>
-                <View style={styles.destinationContent}>
-                  <View style={[styles.destinationIcon, selected && { backgroundColor: theme.colors.surfaceSelected }]}>
-                    {item.path === '/profile' ? user?.avatarUrl ? <Avatar.Image size={24} source={authImageSource(user.avatarUrl)!} /> : <Avatar.Text size={24} maxFontSizeMultiplier={1.2} label={initials(user?.fullName)} style={{ backgroundColor: theme.colors.brandPrimary }} color={theme.colors.onBrandPrimary} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
-                    {badge > 0 ? <Badge style={styles.badge}>{badge > 99 ? '99+' : badge}</Badge> : null}
-                  </View>
-                  <Text style={[styles.destinationLabel, { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant }]}>{item.path === '/deadlines' && fontScale > 1.3 ? STR.navigation.calendarShort : item.label}</Text>
-                </View>
-              </TouchableRipple>;
-            })}</View>
-          </View> : null}
+        <View style={styles.body}>
+          {docked ? railVisible ? <View style={{ width: layout.dockedDrawerWidth }}>{panel}</View> : null : railVisible ? <View style={{ width: layout.railWidth + spacing.xs }}><NavigationDrawer railOnly projectId={selectedProject} pathname={pathname} onProjectChange={(id) => { setSelectedProject(id); router.navigate(id ? `/projects/${id}` : '/chat'); }} onNavigate={(path) => router.navigate(path)} onClose={closeDrawer} /></View> : null}
+          <View style={[styles.main, Platform.OS === 'android' && keyboardVisible && { paddingBottom: keyboardInset + (isChatRoom ? layout.footerHeight : 0) } ]}>
+            <View style={[styles.content, isChatRoom && !keyboardVisible && { paddingBottom: insets.bottom }]}>{children}</View>
+          </View>
         </View>
+        {footerVisible ? <View style={[styles.footer, { paddingBottom: insets.bottom, backgroundColor: theme.colors.navigationSurface, borderTopColor: theme.colors.divider }]}>
+          <View style={styles.destinations}>{destinations.map((item) => {
+            const selected = activeTab === item.path;
+            const badge = item.path === '/notifications' ? notifications.data?.count ?? 0 : 0;
+            return <TouchableRipple key={String(item.path)} style={styles.destination} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)}>
+              <View style={styles.destinationContent}>
+                <View style={[styles.destinationIcon, selected && { backgroundColor: theme.colors.surfaceSelected }]}>
+                  {item.path === '/profile' ? user?.avatarUrl ? <Avatar.Image size={24} source={authImageSource(user.avatarUrl)!} /> : <Avatar.Text size={24} maxFontSizeMultiplier={1.2} label={initials(user?.fullName)} style={{ backgroundColor: theme.colors.brandPrimary }} color={theme.colors.onBrandPrimary} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
+                  {badge > 0 ? <Badge style={styles.badge}>{badge > 99 ? '99+' : badge}</Badge> : null}
+                </View>
+                <Text style={[styles.destinationLabel, { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant }]}>{item.path === '/deadlines' && fontScale > 1.3 ? STR.navigation.calendarShort : item.label}</Text>
+              </View>
+            </TouchableRipple>;
+          })}</View>
+        </View> : null}
         <Modal visible={visible && !wide} transparent animationType="none" onShow={() => { offset.value = withTiming(0, { duration: motion.drawerOpen }); }} onRequestClose={closeDrawer} statusBarTranslucent>
           <GestureHandlerRootView style={styles.modal}>
             <StatusBar style={theme.dark ? 'light' : 'dark'} />
@@ -175,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   </AppNavigationContext.Provider>;
 }
 const styles = StyleSheet.create({
-  shell: { flex: 1, flexDirection: 'row' }, main: { flex: 1, minWidth: 0 }, content: { flex: 1 }, modal: { flex: 1 }, drawer: { height: '100%' },
+  shell: { flex: 1 }, body: { flex: 1, flexDirection: 'row' }, main: { flex: 1, minWidth: 0 }, content: { flex: 1 }, modal: { flex: 1 }, drawer: { height: '100%' },
   footer: { borderTopWidth: StyleSheet.hairlineWidth }, destinations: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: layout.contentMaxWidth },
   destination: { flex: 1, minHeight: layout.footerHeight }, destinationContent: { alignItems: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, gap: spacing.xs },
   destinationIcon: { minWidth: layout.touchTarget, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

@@ -8,9 +8,10 @@ import { normalizeError } from '@/api/errors';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { StateView } from '@/components/StateView';
 import { useScheduleEvents } from '@/features/schedule/hooks';
-import { radius, spacing } from '@/theme/tokens';
+import { colors, radius, spacing } from '@/theme/tokens';
 import type { ScheduleEventDto } from '@/types/api';
 import { STR } from '@/utils/constants';
+import { conflictingEventIds } from '@/utils/calendar';
 import { formatDayLabel, formatTime } from '@/utils/format';
 
 /**
@@ -55,6 +56,8 @@ export default function ScheduleScreen() {
   }, [events.data, days]);
 
   const dayEvents = eventsByDay.get(selected.format('YYYY-MM-DD')) ?? [];
+
+  const conflictingEvents = useMemo(() => conflictingEventIds(events.data ?? []), [events.data]);
 
   const goToday = () => {
     setMonth(dayjs().startOf('month'));
@@ -132,7 +135,12 @@ export default function ScheduleScreen() {
                     ) : null}
                     {event.taskId ? (
                       <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-                        Có liên kết công việc
+                        {STR.schedule.linkedTask}
+                      </Text>
+                    ) : null}
+                    {conflictingEvents.has(event.id) ? (
+                      <Text variant="labelSmall" style={{ color: colors[theme.dark ? 'dark' : 'light'].warning }}>
+                        {STR.schedule.conflict}
                       </Text>
                     ) : null}
                   </View>

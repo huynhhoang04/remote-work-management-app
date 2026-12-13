@@ -344,3 +344,10 @@ Firebase Android client config là `mobile/google-services.json` cục bộ, nh�
 ### Điều chỉnh theo nghiệm thu UI
 
 Rail bo tròn được hiển thị sẵn trên các trang, kết thúc trước footer và vẫn hiện khi bàn phím mở; vuốt hoặc nút menu chỉ ẩn/hiện rail, không tự điều hướng. Biểu tượng tin nhắn mở trang DIRECT riêng. Phòng chat ẩn footer, Android dùng adjustResize và phần bù theo chiều cao bàn phím Samsung để composer nằm phía trên bàn phím. Nội dung chữ hiển thị không nền; ảnh/tệp có khung độc lập, card bot giữ nền riêng. Bộ chọn emoji composer dùng dữ liệu Unicode đầy đủ, chia ô đều kín chiều ngang cửa sổ; reaction vẫn dùng các key backend hỗ trợ. Bảng công việc hiển thị trạng thái theo chiều dọc, task từng trạng thái cuộn ngang; danh sách vẫn cuộn dọc.
+
+
+### Hoàn thiện lịch và bot ngày 13/12/2026
+
+Lịch deadline có bộ lọc dự án, card hiển thị tên bảng và nhận `boardId/boardName` từ API. Lịch cá nhân đánh dấu cả hai sự kiện khi khoảng thời gian giao nhau, hiển thị thời điểm kiểm tra lịch bận và cho Tiếp tục giao việc khi refetch availability lỗi. Nhãn Ngày/Giờ chuyển vào constants.
+
+Màn Lịch thông báo hiển thị thêm số lần đã hủy, lịch sử hiển thị lý do lỗi giao. Mobile đã qua TypeScript và **80/80 test**, 20 suite.

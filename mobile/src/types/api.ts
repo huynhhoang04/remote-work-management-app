@@ -206,6 +206,8 @@ export interface TaskBriefDto {
 
 export interface DeadlineDto extends TaskBriefDto {
   projectName: string;
+  boardId: string;
+  boardName: string;
 }
 
 export interface EventBriefDto {

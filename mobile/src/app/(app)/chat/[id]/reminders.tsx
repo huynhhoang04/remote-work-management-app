@@ -41,7 +41,7 @@ export default function RemindersScreen() {
         <Text>{rule.spec.recurrenceType==='WEEKLY'?`${STR.bot.weekly} · ${rule.spec.weekdays.map((day)=>STR.schedule.weekdays[day-1]).join(', ')} · ${rule.spec.weekCount} ${STR.bot.weeks}`:STR.bot.once}</Text>
         <Text style={{color:theme.colors.onSurfaceVariant}}>{rule.spec.timezone}</Text>
         {rule.nextSendAt?<Text>{STR.bot.next}: {formatZonedTime(rule.nextSendAt,rule.spec.timezone)}</Text>:null}
-        <Text>{STR.bot.sent}: {rule.sentCount} · {STR.bot.skipped}: {rule.skippedCount} · {STR.bot.pending}: {rule.pendingCount}</Text>
+        <Text>{STR.bot.sent}: {rule.sentCount} · {STR.bot.skipped}: {rule.skippedCount} · {STR.bot.cancelled}: {rule.cancelledCount} · {STR.bot.pending}: {rule.pendingCount}</Text>
         {canManage?<View style={styles.actions}>
           {rule.state!=='CANCELLED'?<Button disabled={state.isPending} icon="pencil-outline" onPress={()=>router.push(`/chat/${id}/reminder?ruleId=${rule.id}`)}>{STR.common.edit}</Button>:null}
           {rule.state==='ACTIVE'||rule.state==='PAUSED'?<Button disabled={state.isPending} loading={state.isPending&&state.variables?.rule.id===rule.id} onPress={()=>state.mutate({rule,next:rule.state==='ACTIVE'?'PAUSED':'ACTIVE'})}>{rule.state==='ACTIVE'?STR.bot.paused:STR.bot.resume}</Button>:null}

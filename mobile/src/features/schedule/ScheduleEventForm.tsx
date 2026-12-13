@@ -144,10 +144,10 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
       </Text>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <DateTimeField label="Ngày" value={startDate} mode="date" onChange={setStartDate} />
+          <DateTimeField label={STR.schedule.day} value={startDate} mode="date" onChange={setStartDate} />
         </View>
         <View style={styles.flex}>
-          <DateTimeField label="Giờ" value={startTime} mode="time" onChange={setStartTime} />
+          <DateTimeField label={STR.schedule.time} value={startTime} mode="time" onChange={setStartTime} />
         </View>
       </View>
 
@@ -157,7 +157,7 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
       <View style={styles.row}>
         <View style={styles.flex}>
           <DateTimeField
-            label="Ngày"
+            label={STR.schedule.day}
             value={endDate}
             mode="date"
             onChange={setEndDate}
@@ -165,7 +165,7 @@ export function ScheduleEventForm({ initial, submitting = false, onSubmit }: Pro
           />
         </View>
         <View style={styles.flex}>
-          <DateTimeField label="Giờ" value={endTime} mode="time" onChange={setEndTime} />
+          <DateTimeField label={STR.schedule.time} value={endTime} mode="time" onChange={setEndTime} />
         </View>
       </View>
 

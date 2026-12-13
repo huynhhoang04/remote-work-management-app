@@ -49,6 +49,11 @@ export function AssigneeDialog({ visible, projectId, members, selectedIds, origi
   });
   const pending = queries.some((query) => query.isPending);
   const failed = queries.some((query) => query.isError);
+  const checkedAt = queries
+    .map((query) => query.data?.checkedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
   const options = members.map((member) => {
     const intervals = queries.flatMap((query) => query.data?.members.find((item) => item.userId === member.userId)?.busyIntervals ?? []);
     const summaries = [...new Set(intervals.map((interval) => `${dayjs(interval.startTime).format('DD/MM HH:mm')}–${dayjs(interval.endTime).format('DD/MM HH:mm')}`))];
@@ -75,7 +80,13 @@ export function AssigneeDialog({ visible, projectId, members, selectedIds, origi
   return (
     <MultiSelectDialog visible={visible} title={STR.tasks.selectAssignees} options={options} selectedIds={selectedIds}
       onClose={onClose} onConfirm={(ids) => { void confirm(ids); }} loading={checking || submitting}
-      helper={<><Text style={{ color: theme.colors.onSurfaceVariant, marginBottom: spacing.sm }}>{STR.schedule.canAssign}</Text>{failed ? <Button onPress={() => { void Promise.allSettled(queries.map((query) => query.refetch())); }}>{STR.retry}</Button> : null}</>}
+      confirmLabel={failed && !pending ? STR.schedule.continueAssign : undefined}
+      helper={<>
+        <Text style={{ color: theme.colors.onSurfaceVariant }}>{STR.schedule.canAssign}</Text>
+        {pending ? <Text style={{ color: theme.colors.onSurfaceVariant }}>{STR.schedule.checkingWindows}</Text> : null}
+        {checkedAt ? <Text style={{ color: theme.colors.onSurfaceVariant }}>{STR.schedule.checkedAt} {dayjs(checkedAt).format('DD/MM HH:mm')}</Text> : null}
+        {failed ? <><Text style={{ color: theme.colors.error }}>{STR.schedule.unavailable}</Text><Button onPress={() => { void Promise.allSettled(queries.map((query) => query.refetch())); }}>{STR.retry}</Button></> : null}
+      </>}
     >
       {originalIds.length ? <TextInput mode="outlined" label={STR.tasks.assignmentReason} value={reason} onChangeText={(value) => { setReason(value); setReasonError(false); }} maxLength={1000} multiline error={reasonError} /> : null}
       {reasonError ? <Text style={{ color: theme.colors.error }}>{STR.tasks.reasonRequired}</Text> : null}

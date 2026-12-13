@@ -9,11 +9,12 @@ import { TaskPriorityChip, TaskStatusChip } from './TaskChips';
 interface Props {
   task: TaskBriefDto;
   projectName?: string;
+  boardName?: string;
   onPress: (task: TaskBriefDto) => void;
 }
 
 /** Card rút gọn cho màn "Hôm nay". */
-export function TaskBriefCard({ task, projectName, onPress }: Props) {
+export function TaskBriefCard({ task, projectName, boardName, onPress }: Props) {
   const theme = useTheme();
   const overdue = task.status !== 'DONE' && isOverdue(task.deadline);
 
@@ -29,6 +30,11 @@ export function TaskBriefCard({ task, projectName, onPress }: Props) {
             {projectName ? (
               <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}>
                 {projectName}
+              </Text>
+            ) : null}
+            {boardName ? (
+              <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}>
+                {boardName}
               </Text>
             ) : null}
             {task.deadline ? (
