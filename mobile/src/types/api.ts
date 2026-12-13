@@ -364,7 +364,7 @@ export interface ReminderDto {
   revision: number; version: number; pendingCount: number; sentCount: number; skippedCount: number; cancelledCount: number;
   nextSendAt?: string | null; createdAt: string;
 }
-export type ReminderPayload = ReminderSpecDto & { clientRequestId?: string; version?: number };
+export type ReminderPayload = ReminderSpecDto & { clientRequestId?: string; version?: number; state?: 'ACTIVE' | 'PAUSED' };
 export interface ReminderPreviewDto {
   spec: ReminderSpecDto; total: number;
   occurrences: { eventAt: string; sendAt: string; offset: string; ambiguousTime: boolean }[];

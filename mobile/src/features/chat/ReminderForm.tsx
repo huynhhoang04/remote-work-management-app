@@ -29,6 +29,7 @@ export function ReminderForm({ channelId, initial, version, submitting, onSubmit
   const [weekdays,setWeekdays]=useState<number[]>(initial?.spec.weekdays ?? [1]);
   const [weeks,setWeeks]=useState(String(initial?.spec.weekCount ?? 6));
   const [lead,setLead]=useState(initial?.spec.leadMinutes ?? 15);
+  const [desiredState,setDesiredState]=useState<'ACTIVE'|'PAUSED'>(initial?.state === 'PAUSED' ? 'PAUSED' : 'ACTIVE');
   const [picker,setPicker]=useState<'date'|'time'|null>(null);
   const [errors,setErrors]=useState<Record<string,string>>({});
   const [snapshot,setSnapshot]=useState<{ fingerprint: string; data: ReminderPreviewDto } | null>(null);
@@ -48,9 +49,9 @@ export function ReminderForm({ channelId, initial, version, submitting, onSubmit
   }
   async function save() {
     const payload=validated(); if(!payload || snapshot?.fingerprint!==fingerprint) return;
-    const receiptFingerprint=JSON.stringify({...payload,version});
+    const receiptFingerprint=JSON.stringify({...payload,state:desiredState,version});
     if(receipt.current?.fingerprint!==receiptFingerprint) receipt.current={fingerprint:receiptFingerprint,id:createClientMessageId()};
-    await onSubmit({...payload,version,clientRequestId:receipt.current.id});
+    await onSubmit({...payload,state:desiredState,version,clientRequestId:receipt.current.id});
   }
   const validPreview=snapshot?.fingerprint===fingerprint ? snapshot.data : null;
   return <View style={styles.form}>
@@ -77,6 +78,7 @@ export function ReminderForm({ channelId, initial, version, submitting, onSubmit
       <Text variant="bodySmall" style={{color:theme.colors.onSurfaceVariant}}>{STR.bot.finiteHint}</Text>
     </> : null}
     <Text variant="titleSmall">{STR.bot.leadMinutes}</Text><View style={styles.row}>{[0,5,15,30,60].map((value)=><Chip hitSlop={{ top: spacing.sm, bottom: spacing.sm }} key={value} selected={lead===value} style={[styles.choice, {backgroundColor:lead===value?theme.colors.secondaryContainer:theme.colors.surfaceVariant}]} showSelectedCheck={false} disabled={submitting} onPress={()=>setLead(value)}>{value ? `${value} ${STR.bot.minutes}` : STR.bot.atEvent}</Chip>)}</View>
+    <SegmentedButtons value={desiredState} onValueChange={(value)=>setDesiredState(value as 'ACTIVE'|'PAUSED')} buttons={[{value:'ACTIVE',label:STR.bot.states.ACTIVE,disabled:submitting},{value:'PAUSED',label:STR.bot.states.PAUSED,disabled:submitting}]} />
     <Button icon="calendar-clock-outline" mode="outlined" disabled={preview.isPending || submitting} loading={preview.isPending} onPress={()=>{const payload=validated();if(payload)preview.mutate(payload);}}>{STR.bot.preview}</Button>
     {validPreview ? <View style={[styles.preview,{backgroundColor:theme.colors.surfaceVariant}]}>
       <Text variant="titleMedium">{STR.bot.total}: {validPreview.total}</Text><Text>{validPreview.spec.timezone}</Text>
