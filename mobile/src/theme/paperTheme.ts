@@ -13,7 +13,7 @@ export function getPaperTheme(scheme: AppColorScheme): AppTheme {
 
   return {
     ...base,
-    roundness: 12,
+    roundness: 4,
     colors: {
       ...base.colors,
       ...c,
