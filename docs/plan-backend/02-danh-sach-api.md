@@ -117,12 +117,12 @@ Cập nhật 09/12/2026 với `blocksAssignment` và `version` trong event DTO. 
 | `GET /schedule/events/{id}` | — | Event DTO của chủ sở hữu |
 | `POST /projects/{id}/availability` | `{userIds,from,to}` | MEMBER+, tối đa 50 user và 93 ngày. `{checkedAt,members:[{userId,busyIntervals:[{startTime,endTime}]}]}` |
 
-Free/busy chỉ trả khoảng giờ cho các target còn trong cùng project. Title, description và event id chỉ chủ lịch được xem. Kết quả bận vẫn cho phép giao việc qua API task.
+Free/busy gồm sự kiện `blocksAssignment=true` và task đang được giao cho target, sau đó gộp khoảng giao nhau. Chỉ trả khoảng giờ cho các target còn trong cùng project. Title, description, task id và event id chỉ chủ lịch được xem. Kết quả bận vẫn cho phép giao việc qua API task.
 
 
 | Method & Path | Auth | Request (chính) | Response (chính) |
 |---|---|---|---|
-| `GET /schedule/events?from=&to=` | Bearer | — | sự kiện cá nhân trong khoảng |
+| `GET /schedule/events?from=&to=` | Bearer | — | lịch cá nhân trong khoảng, gồm sự kiện tự đặt và task được giao (`type=PERSONAL_EVENT/TASK`) |
 | `POST /schedule/events` | Bearer | `{title, description?, startTime, endTime, taskId?}` | event DTO |
 | `PATCH /schedule/events/{id}` | Chủ sự kiện | các trường cần sửa | event DTO |
 | `DELETE /schedule/events/{id}` | Chủ sự kiện | — | `204` |

@@ -10,6 +10,8 @@ import com.example.remoteapp.schedule.dto.AvailabilityRequest;
 import com.example.remoteapp.schedule.dto.AvailabilityResponse;
 import com.example.remoteapp.schedule.dto.AvailabilityResponse.BusyInterval;
 import com.example.remoteapp.schedule.dto.AvailabilityResponse.MemberBusy;
+import com.example.remoteapp.task.TaskService;
+import com.example.remoteapp.task.dto.TaskCalendarItem;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -31,13 +33,15 @@ public class AvailabilityService {
     private final ScheduleEventRepository events;
     private final ProjectPermissionService permissions;
     private final ProjectService projects;
+    private final TaskService tasks;
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
     public AvailabilityService(ScheduleEventRepository events, ProjectPermissionService permissions,
-                                ProjectService projects) {
+                               ProjectService projects, TaskService tasks) {
         this.events = events;
         this.permissions = permissions;
         this.projects = projects;
+        this.tasks = tasks;
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
@@ -58,21 +62,34 @@ public class AvailabilityService {
         if (!allowed.containsAll(users)) {
             throw new AppException(ErrorCode.TASK_ASSIGNEE_INVALID, "Thành viên cần kiểm tra phải thuộc dự án");
         }
-        Map<UUID, List<ScheduleEvent>> byUser = events.findBusyOverlapping(users, request.from(), request.to())
-                .stream().collect(Collectors.groupingBy(ScheduleEvent::getUserId));
-        List<MemberBusy> results = users.stream().map(userId -> new MemberBusy(userId,
-                merge(byUser.getOrDefault(userId, List.of())))).toList();
+        Map<UUID, List<BusyInterval>> byUser = events.findBusyOverlapping(users, request.from(), request.to())
+                .stream().collect(Collectors.groupingBy(
+                        ScheduleEvent::getUserId,
+                        Collectors.mapping(event -> new BusyInterval(event.getStartTime(), event.getEndTime()),
+                                Collectors.toList())));
+        for (TaskCalendarItem task : tasks.calendarItems(users, request.from(), request.to(), true)) {
+            for (UUID userId : task.assigneeIds()) {
+                if (!users.contains(userId)) continue;
+                byUser.computeIfAbsent(userId, ignored -> new ArrayList<>())
+                        .add(new BusyInterval(task.startTime(), task.endTime()));
+            }
+        }
+        List<MemberBusy> results = users.stream()
+                .map(userId -> new MemberBusy(userId, mergeIntervals(byUser.getOrDefault(userId, List.of()))))
+                .toList();
         return new AvailabilityResponse(Instant.now(), results);
     }
 
-    private List<BusyInterval> merge(List<ScheduleEvent> events) {
+    private List<BusyInterval> mergeIntervals(List<BusyInterval> intervals) {
         List<BusyInterval> result = new ArrayList<>();
-        for (ScheduleEvent event : events) {
-            if (result.isEmpty() || event.getStartTime().isAfter(result.getLast().endTime())) {
-                result.add(new BusyInterval(event.getStartTime(), event.getEndTime()));
+        for (BusyInterval interval : intervals.stream()
+                .sorted(java.util.Comparator.comparing(BusyInterval::startTime))
+                .toList()) {
+            if (result.isEmpty() || interval.startTime().isAfter(result.getLast().endTime())) {
+                result.add(interval);
             } else {
                 BusyInterval previous = result.getLast();
-                Instant end = event.getEndTime().isAfter(previous.endTime()) ? event.getEndTime() : previous.endTime();
+                Instant end = interval.endTime().isAfter(previous.endTime()) ? interval.endTime() : previous.endTime();
                 result.set(result.size() - 1, new BusyInterval(previous.startTime(), end));
             }
         }

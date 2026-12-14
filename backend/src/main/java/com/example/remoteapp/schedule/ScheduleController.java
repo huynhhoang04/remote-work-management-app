@@ -5,6 +5,7 @@ import com.example.remoteapp.schedule.dto.ScheduleEventRequest;
 import com.example.remoteapp.schedule.dto.AvailabilityRequest;
 import com.example.remoteapp.schedule.dto.AvailabilityResponse;
 import com.example.remoteapp.schedule.dto.ScheduleEventResponse;
+import com.example.remoteapp.schedule.dto.PersonalCalendarItem;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.Instant;
@@ -54,7 +55,7 @@ public class ScheduleController {
      * @reference docs/plan-backend/02-danh-sach-api.md §6
      */
     @GetMapping("/schedule/events")
-    public ResponseEntity<List<ScheduleEventResponse>> list(
+    public ResponseEntity<List<PersonalCalendarItem>> list(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false)

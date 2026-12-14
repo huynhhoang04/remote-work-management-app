@@ -15,6 +15,8 @@ import com.example.remoteapp.project.ProjectRole;
 import com.example.remoteapp.project.ProjectService;
 import com.example.remoteapp.project.dto.ProjectMemberResponse;
 import com.example.remoteapp.schedule.dto.AvailabilityRequest;
+import com.example.remoteapp.task.TaskService;
+import com.example.remoteapp.task.dto.TaskCalendarItem;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +35,7 @@ class AvailabilityServiceTest {
     @Mock private ScheduleEventRepository events;
     @Mock private ProjectPermissionService permissions;
     @Mock private ProjectService projects;
+    @Mock private TaskService tasks;
     private AvailabilityService service;
     private final UUID actor = UUID.randomUUID();
     private final UUID project = UUID.randomUUID();
@@ -41,7 +44,7 @@ class AvailabilityServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AvailabilityService(events, permissions, projects);
+        service = new AvailabilityService(events, permissions, projects, tasks);
     }
 
     private void givenMember() {
@@ -71,6 +74,22 @@ class AvailabilityServiceTest {
         assertThat(intervals).hasSize(1);
         assertThat(intervals.getFirst().startTime()).isEqualTo(from);
         assertThat(intervals.getFirst().endTime()).isEqualTo(from.plusSeconds(10800));
+    }
+
+    @Test
+    void includesOnlyAssignedTasksInBusyTime() {
+        UUID other = UUID.randomUUID();
+        when(projects.listMembers(project, actor)).thenReturn(List.of(
+                new ProjectMemberResponse(actor, "Owner", "owner@example.com", "OWNER", from),
+                new ProjectMemberResponse(other, "Member", "member@example.com", "MEMBER", from)));
+        when(events.findBusyOverlapping(List.of(actor, other), from, to)).thenReturn(List.of());
+        when(tasks.calendarItems(List.of(actor, other), from, to, true)).thenReturn(List.of(
+                new TaskCalendarItem(UUID.randomUUID(), project, "Do an", UUID.randomUUID(),
+                        "Chung", "Task cua owner", from.plusSeconds(3600), from.plusSeconds(7200),
+                        "TODO", List.of(actor))));
+        var response = service.check(project, actor, new AvailabilityRequest(List.of(actor, other), from, to));
+        assertThat(response.members().get(0).busyIntervals()).hasSize(1);
+        assertThat(response.members().get(1).busyIntervals()).isEmpty();
     }
 
     @Test

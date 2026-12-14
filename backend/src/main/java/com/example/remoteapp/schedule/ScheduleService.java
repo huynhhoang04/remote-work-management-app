@@ -4,10 +4,12 @@ import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
 import com.example.remoteapp.schedule.dto.ScheduleEventRequest;
 import com.example.remoteapp.schedule.dto.ScheduleEventResponse;
+import com.example.remoteapp.schedule.dto.PersonalCalendarItem;
 import com.example.remoteapp.task.TaskService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,7 +56,7 @@ public class ScheduleService {
      * @reference docs/plan-backend/02-danh-sach-api.md §6
      */
     @Transactional(readOnly = true)
-    public List<ScheduleEventResponse> list(UUID actorId, Instant from, Instant to) {
+    public List<PersonalCalendarItem> list(UUID actorId, Instant from, Instant to) {
         Instant start = from != null ? from : LocalDate.now(zone).atStartOfDay(zone).toInstant();
         Instant end = to != null ? to : LocalDate.now(zone).plusDays(DEFAULT_RANGE_DAYS)
                 .atStartOfDay(zone).toInstant();
@@ -62,9 +64,19 @@ public class ScheduleService {
             throw new AppException(ErrorCode.SCHEDULE_TIME_INVALID,
                     "Khoảng thời gian không hợp lệ");
         }
-        return eventRepository.findOverlapping(actorId, start, end)
-                .stream()
-                .map(ScheduleEventResponse::from)
+        List<PersonalCalendarItem> items = new ArrayList<>();
+        for (ScheduleEvent event : eventRepository.findOverlapping(actorId, start, end)) {
+            items.add(new PersonalCalendarItem(event.getId(), "PERSONAL_EVENT", event.getTitle(),
+                    event.getDescription(), event.getStartTime(), event.getEndTime(), event.getTaskId(),
+                    null, null, null, null, event.isBlocksAssignment()));
+        }
+        for (var task : taskService.calendarItems(List.of(actorId), start, end)) {
+            items.add(new PersonalCalendarItem(task.taskId(), "TASK", task.title(), null,
+                    task.startTime(), task.endTime(), task.taskId(), task.projectId(), task.projectName(),
+                    task.boardId(), task.boardName(), true));
+        }
+        return items.stream()
+                .sorted(java.util.Comparator.comparing(PersonalCalendarItem::startTime))
                 .toList();
     }
 

@@ -20,9 +20,12 @@ import com.example.remoteapp.task.dto.SubtaskRequest;
 import com.example.remoteapp.task.dto.SubtaskUpdateRequest;
 import com.example.remoteapp.task.dto.TaskRequest;
 import com.example.remoteapp.task.dto.TaskResponse;
+import com.example.remoteapp.task.dto.TaskCalendarItem;
 import com.example.remoteapp.task.dto.TaskUpdateRequest;
 import com.example.remoteapp.user.UserService;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -50,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
     private static final String ENTITY_TYPE = "TASK";
+    private final ZoneId zone;
 
     private final TaskRepository taskRepository;
     private final TaskAssigneeRepository taskAssigneeRepository;
@@ -87,7 +91,9 @@ public class TaskService {
                        TaskCommentRepository taskCommentRepository,
                        ProjectPermissionService permissionService, ProjectService projectService,
                        UserService userService, NotificationService notificationService,
-                       FileService fileService, AuditService auditService, TaskBoardService boardService, TaskAssignmentMutationStore assignmentMutations) {
+                       FileService fileService, AuditService auditService, TaskBoardService boardService,
+                       TaskAssignmentMutationStore assignmentMutations,
+                       @org.springframework.beans.factory.annotation.Value("${app.timezone:Asia/Ho_Chi_Minh}") String timezone) {
         this.taskRepository = taskRepository;
         this.taskAssigneeRepository = taskAssigneeRepository;
         this.taskLabelRepository = taskLabelRepository;
@@ -101,6 +107,7 @@ public class TaskService {
         this.auditService = auditService;
         this.boardService = boardService;
         this.assignmentMutations = assignmentMutations;
+        this.zone = java.time.ZoneId.of(timezone);
     }
 
     /**
@@ -189,6 +196,61 @@ public class TaskService {
                 .orElseThrow(() -> new AppException(ErrorCode.TASK_NOT_FOUND, "Không tìm thấy công việc"));
         permissionService.requireRole(task.getProjectId(), actorId, ProjectRole.MEMBER);
         return task;
+    }
+
+    /**
+     * Đọc task đang giao cho các thành viên trong một khoảng, dùng cho lịch cá nhân
+     * và free/busy. Kết quả chỉ chứa metadata lịch, không lộ assignee cho client.
+     *
+     * @param userIds thành viên cần đọc
+     * @param from mốc bắt đầu khoảng
+     * @param to mốc kết thúc khoảng
+     * @return task có thời gian giao với khoảng
+     * @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §2
+     */
+    @Transactional(readOnly = true)
+    public List<TaskCalendarItem> calendarItems(Collection<UUID> userIds, Instant from, Instant to) {
+        return calendarItems(userIds, from, to, false);
+    }
+
+    /**
+     * Đọc task đang giao và chỉ gắn khoảng bận với người được yêu cầu.
+     *
+     * @param userIds người cần kiểm tra
+     * @param from mốc bắt đầu
+     * @param to mốc kết thúc
+     * @param filterAssignees chỉ giữ assignee trong userIds
+     * @return task với người được giao phù hợp
+     * @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §3
+     */
+    @Transactional(readOnly = true)
+    public List<TaskCalendarItem> calendarItems(Collection<UUID> userIds, Instant from, Instant to,
+                                                boolean filterAssignees) {
+        if (userIds == null || userIds.isEmpty()) return List.of();
+        Map<UUID, String> projects = new java.util.HashMap<>();
+        for (UUID userId : userIds) {
+            for (var project : projectService.listForUser(userId)) projects.putIfAbsent(project.id(), project.name());
+        }
+        List<Task> candidates = taskRepository.findAssignedForCalendar(userIds);
+        List<UUID> boardIds = candidates.stream().map(Task::getBoardId).distinct().toList();
+        Map<UUID, String> boards = boardService.namesForSystem(boardIds);
+        Map<UUID, List<UUID>> assignees = taskAssigneeRepository.findByTaskIdIn(
+                        candidates.stream().map(Task::getId).toList())
+                .stream().collect(Collectors.groupingBy(TaskAssignee::getTaskId,
+                        Collectors.mapping(TaskAssignee::getUserId, Collectors.toList())));
+        java.util.List<TaskCalendarItem> result = new ArrayList<>();
+        for (Task task : candidates) {
+            if (task.getStatus() == TaskStatus.DONE) continue;
+            EffectiveWindow window = effectiveWindow(task);
+            if (window == null || !window.start().isBefore(to) || !window.end().isAfter(from)) continue;
+            result.add(new TaskCalendarItem(task.getId(), task.getProjectId(),
+                    projects.getOrDefault(task.getProjectId(), ""), task.getBoardId(),
+                    boards.getOrDefault(task.getBoardId(), ""), task.getTitle(),
+                    window.start(), window.end(), task.getStatus().name(),
+                    assignees.getOrDefault(task.getId(), List.of()).stream()
+                            .filter(userId -> !filterAssignees || userIds.contains(userId)).toList()));
+        }
+        return result;
     }
 
     /**
@@ -593,6 +655,25 @@ public class TaskService {
      * @throws AppException TASK_NOT_FOUND
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1
      */
+    /**
+     * Quy đổi thời gian task sang khoảng nửa mở dùng cho lịch/free-busy.
+     * Task chỉ có một mốc dùng cả ngày địa phương; hai mốc bằng nhau cũng dùng cả ngày.
+     *
+     * @param task task cần quy đổi
+     * @return khoảng hiệu lực hoặc null nếu thiếu thời gian
+     * @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §3.1
+     */
+    private EffectiveWindow effectiveWindow(Task task) {
+        Instant start = task.getStartDate();
+        Instant end = task.getDeadline();
+        if (start == null && end == null) return null;
+        if (start != null && end != null && start.isBefore(end)) return new EffectiveWindow(start, end);
+        Instant anchor = start != null ? start : end;
+        LocalDate day = anchor.atZone(zone).toLocalDate();
+        return new EffectiveWindow(day.atStartOfDay(zone).toInstant(),
+                day.plusDays(1).atStartOfDay(zone).toInstant());
+    }
+
     private Task findTask(UUID taskId) {
         return taskRepository.findByIdAndDeletedAtIsNull(taskId)
                 .orElseThrow(() -> new AppException(ErrorCode.TASK_NOT_FOUND, "Không tìm thấy task"));
@@ -883,6 +964,8 @@ public class TaskService {
      * @param names         tên người dùng theo id
      * @reference docs/plan-backend/02-danh-sach-api.md §5
      */
+    private record EffectiveWindow(Instant start, Instant end) { }
+
     private record ViewData(Map<UUID, List<TaskAssignee>> assignees,
                             Map<UUID, List<Label>> labels,
                             Map<UUID, Long> commentCounts,

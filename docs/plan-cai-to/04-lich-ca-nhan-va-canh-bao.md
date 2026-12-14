@@ -109,3 +109,14 @@ Mặc định lịch hiển thị task chưa DONE, có bộ chọn Hiện công 
 | Sửa lịch trên thiết bị thứ hai | Refetch trước lưu lấy dữ liệu mới, timestamp kiểm tra đổi |
 | Sự kiện cũ sau migrate | `blocksAssignment=false`, dữ liệu gốc còn đủ |
 | Theme tối/sáng và chọn ngày | Chấm, ngày chọn và agenda đọc được ở cả hai theme |
+
+
+## 8. Làm rõ mô hình lịch cá nhân (14/12/2026)
+
+`GET /schedule/events` là **một lịch cá nhân duy nhất** của người dùng, tổng hợp theo truy vấn từ hai nguồn: sự kiện do chính người dùng đặt (`PERSONAL_EVENT`) và các task chưa xong đang được giao cho người đó (`TASK`). Task không được sao chép sang `schedule_events`; sửa ngày, trạng thái hoặc assignee của task phản ánh vào lịch ngay.
+
+Khoảng thời gian của task giữ quy tắc nửa mở `[startTime,endTime)`. Task có cả bắt đầu và hạn dùng khoảng thực hiện. Task chỉ có một mốc dùng cả ngày địa phương chứa mốc đó. Checklist con không xuất hiện như một mục lịch riêng.
+
+Availability dùng cùng dữ liệu tổng hợp này. Với mỗi target, khoảng bận gồm sự kiện cá nhân có `blocksAssignment=true` và task đang được giao đúng cho target; các task của người khác không bị gắn nhầm. Kết quả gộp các khoảng giao hoặc liền nhau và chỉ trả `userId/startTime/endTime`. Đây là gợi ý; task mới vẫn được tạo nếu các quy tắc giao việc khác hợp lệ.
+
+`GET /me/deadlines` tiếp tục là màn riêng, chỉ tổng hợp deadline của task được giao trong dự án. Màn này không thay thế lịch cá nhân.

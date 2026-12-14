@@ -113,6 +113,21 @@ public class TaskBoardService {
         auditService.record(actorId, board.getProjectId(), AuditAction.BOARD_DELETED, "BOARD", boardId, "name=" + board.getName());
     }
 
+    /**
+     * Tên bảng theo id cho lịch tổng hợp.
+     *
+     * @param boardIds danh sách bảng
+     * @return map id → tên
+     * @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §2
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, String> namesForSystem(java.util.Collection<UUID> boardIds) {
+        if (boardIds == null || boardIds.isEmpty()) return java.util.Map.of();
+        return boardRepository.findAllById(boardIds).stream()
+                .filter(board -> board.getDeletedAt() == null)
+                .collect(java.util.stream.Collectors.toMap(TaskBoard::getId, TaskBoard::getName));
+    }
+
     private TaskBoard find(UUID boardId) {
         return boardRepository.findByIdAndDeletedAtIsNull(boardId)
                 .orElseThrow(() -> new AppException(ErrorCode.BOARD_NOT_FOUND, "Không tìm thấy bảng công việc"));

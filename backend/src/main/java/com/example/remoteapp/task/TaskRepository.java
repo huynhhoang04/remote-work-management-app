@@ -1,5 +1,7 @@
 package com.example.remoteapp.task;
 
+import java.util.Collection;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -83,4 +85,17 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     @Query("select coalesce(max(t.position), 0) from Task t "
             + "where t.parentTaskId = :parentTaskId and t.deletedAt is null")
     double maxSiblingPosition(@Param("parentTaskId") UUID parentTaskId);
+
+    /**
+     * Task chưa xóa đang được giao cho danh sách người dùng.
+     *
+     * @param userIds người được giao
+     * @return task được giao
+     * @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §2
+     */
+    @Query("select distinct t from Task t, TaskAssignee a, Project p, ProjectMember pm "
+            + "where a.taskId = t.id and p.id = t.projectId and p.deletedAt is null "
+            + "and pm.projectId = t.projectId and pm.userId = a.userId "
+            + "and a.userId in :userIds and t.deletedAt is null and t.parentTaskId is null")
+    List<Task> findAssignedForCalendar(@Param("userIds") Collection<UUID> userIds);
 }

@@ -263,6 +263,50 @@ class FeatureIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.members[0].busyIntervals.length()").value(0));
     }
 
+    /** @reference docs/plan-cai-to/04-lich-ca-nhan-va-canh-bao.md §2, §3 */
+    @Test
+    void personalCalendarAndAvailability_includeAssignedProjectTasks() throws Exception {
+        String email = "calendar-task-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "Calendar Task Owner");
+        JsonNode session = login(email, "password-123");
+        String token = session.get("accessToken").asText();
+        String userId = session.get("user").get("id").asText();
+        String projectId = createProject(token, "Calendar Task project");
+        mockMvc.perform(post("/api/v1/schedule/events").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Personal event\",\"startTime\":\"2026-12-21T09:00:00Z\","
+                        + "\"endTime\":\"2026-12-21T10:00:00Z\",\"blocksAssignment\":true}"))
+                .andExpect(status().isCreated());
+        JsonNode task = objectMapper.readTree(mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"projectId\":\"" + projectId + "\",\"title\":\"Assigned calendar task\","
+                        + "\"startDate\":\"2026-12-21T13:00:00Z\",\"deadline\":\"2026-12-21T15:00:00Z\","
+                        + "\"assigneeIds\":[\"" + userId + "\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        mockMvc.perform(get("/api/v1/schedule/events")
+                .header("Authorization", "Bearer " + token)
+                .param("from", "2026-12-21T00:00:00Z")
+                .param("to", "2026-12-22T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.type=='TASK')].title")
+                        .value(org.hamcrest.Matchers.contains("Assigned calendar task")))
+                .andExpect(jsonPath("$[?(@.type=='TASK')].taskId")
+                        .value(org.hamcrest.Matchers.contains(task.path("id").asText())))
+                .andExpect(jsonPath("$[?(@.type=='TASK')].projectName")
+                        .value(org.hamcrest.Matchers.contains("Calendar Task project")));
+        String range = "{\"userIds\":[\"" + userId + "\"],\"from\":\"2026-12-21T14:00:00Z\",\"to\":\"2026-12-21T16:00:00Z\"}";
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/availability")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content(range))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].startTime")
+                        .value("2026-12-21T13:00:00Z"))
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].endTime")
+                        .value("2026-12-21T15:00:00Z"))
+                .andExpect(jsonPath("$.members[0].busyIntervals[0].title").doesNotExist());
+    }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §C1, §F1 */
     @Test
     void projectBoardsAndChannels_keepDefaultAndSeparateTasks() throws Exception {

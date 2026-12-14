@@ -11,7 +11,9 @@ import com.example.remoteapp.common.ErrorCode;
 import com.example.remoteapp.schedule.dto.ScheduleEventRequest;
 import com.example.remoteapp.schedule.dto.ScheduleEventResponse;
 import com.example.remoteapp.task.TaskService;
+import com.example.remoteapp.task.dto.TaskCalendarItem;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,26 @@ class ScheduleServiceTest {
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §D1 */
+    @Test
+    void list_combinesPersonalEventsAndAssignedTasks() {
+        Instant start = Instant.parse("2026-12-14T00:00:00Z");
+        Instant end = Instant.parse("2026-12-15T00:00:00Z");
+        ScheduleEvent event = new ScheduleEvent();
+        event.setId(UUID.randomUUID());
+        event.setUserId(actorId);
+        event.setTitle("Hop rieng");
+        event.setStartTime(start.plusSeconds(3600));
+        event.setEndTime(start.plusSeconds(7200));
+        when(eventRepository.findOverlapping(actorId, start, end)).thenReturn(List.of(event));
+        when(taskService.calendarItems(List.of(actorId), start, end)).thenReturn(List.of(
+                new TaskCalendarItem(UUID.randomUUID(), UUID.randomUUID(), "Du an",
+                        UUID.randomUUID(), "Bang", "Task duoc giao",
+                        start.plusSeconds(10800), start.plusSeconds(14400), "DOING", List.of(actorId))));
+        var items = scheduleService.list(actorId, start, end);
+        assertThat(items).extracting("type").containsExactly("PERSONAL_EVENT", "TASK");
+        assertThat(items.get(1).title()).isEqualTo("Task duoc giao");
+    }
+
     @Test
     void create_rejectsEndBeforeStart() {
         Instant start = Instant.parse("2026-11-01T09:00:00Z");

@@ -72,7 +72,8 @@ class TaskServiceTest {
                 new ProjectPermissionService(projectRepository, projectMemberRepository);
         taskService = new TaskService(taskRepository, taskAssigneeRepository, taskLabelRepository,
                 labelRepository, taskCommentRepository, permissionService, projectService,
-                userService, notificationService, fileService, auditService, boardService, assignmentMutations);
+                userService, notificationService, fileService, auditService, boardService, assignmentMutations,
+                "Asia/Ho_Chi_Minh");
         ownerId = UUID.randomUUID();
         project = new Project();
         project.setId(UUID.randomUUID());
