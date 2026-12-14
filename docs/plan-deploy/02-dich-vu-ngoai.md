@@ -245,6 +245,7 @@ FCM_CREDENTIALS_BASE64=<nội dung file .b64>
 |---|---|
 | Không có `STORAGE_*` | `LocalStorageService` ghi vào `UPLOAD_DIR` (mất file khi Render restart) |
 | `STORAGE_TYPE=supabase` nhưng thiếu key | App **không khởi động** (`SupabaseStorageService` ném `STORAGE_ERROR`) — cố ý fail-fast |
+| `STORAGE_TYPE=supabase` nhưng key/bucket sai lúc upload | `FallbackStorageService` ghi local, API vẫn thành công; file mất khi Render redeploy. Đây là chế độ demo, production phải sửa Supabase |
 | `FCM_ENABLED=false` | `NoopPushSender`: notification vẫn lưu DB, WS vẫn gửi, chỉ không push |
 | `FCM_ENABLED=true` nhưng thiếu/sai credentials | Log lỗi, `FcmPushSender` chuyển no-op; app vẫn chạy |
 | Thiếu cả storage + FCM | Backend vẫn đầy đủ chức năng trừ file bền vững và push |
