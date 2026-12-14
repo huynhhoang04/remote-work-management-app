@@ -1,5 +1,6 @@
 package com.example.remoteapp.config;
 
+import com.example.remoteapp.file.FallbackStorageService;
 import com.example.remoteapp.file.LocalStorageService;
 import com.example.remoteapp.file.StorageService;
 import com.example.remoteapp.file.SupabaseStorageService;
@@ -36,7 +37,9 @@ public class StorageConfig {
                                          @Value("${app.storage.bucket:remoteapp-uploads}") String bucket,
                                          @Value("${app.storage.service-key:}") String serviceKey) {
         if ("supabase".equalsIgnoreCase(type.trim())) {
-            return new SupabaseStorageService(baseUrl, bucket, serviceKey);
+            return new FallbackStorageService(
+                    new SupabaseStorageService(baseUrl, bucket, serviceKey),
+                    new LocalStorageService(uploadDir));
         }
         return new LocalStorageService(uploadDir);
     }
