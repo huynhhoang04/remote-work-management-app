@@ -71,6 +71,30 @@ class AiHarnessTest {
     }
 
     @Test
+    void recoversTruncatedJsonAnswerAndLink() {
+        when(aiClient.chat(anyList(), anyList())).thenReturn(new AiCompletion(
+                "{\"answer\":\"Link tham khảo: https://openrouter.ai/docs", List.of()));
+
+        AiChatPayload payload = harness.answer(context());
+
+        assertThat(payload.status()).isEqualTo("READY");
+        assertThat(payload.answer()).contains("https://openrouter.ai/docs");
+        assertThat(payload.links()).isNotEmpty();
+        assertThat(payload.links().get(0).url()).isEqualTo("https://openrouter.ai/docs");
+    }
+
+    @Test
+    void parsesJsonWithRawNewline() {
+        when(aiClient.chat(anyList(), anyList())).thenReturn(new AiCompletion(
+                "{\"answer\":\"Dòng 1\nDòng 2\",\"table\":null,\"links\":[]}", List.of()));
+
+        AiChatPayload payload = harness.answer(context());
+
+        assertThat(payload.status()).isEqualTo("READY");
+        assertThat(payload.answer()).isEqualTo("Dòng 1\nDòng 2");
+    }
+
+    @Test
     void failsWithoutConfiguration() {
         properties.setApiKey("");
 

@@ -98,8 +98,8 @@ public class AiContextBuilder {
                     .collect(Collectors.joining(", "));
             long done = task.subtasks().stream().filter(TaskResponse.SubtaskResponse::done).count();
             builder.append("- ").append(task.title())
-                    .append(" | trạng thái: ").append(task.status())
-                    .append(" | ưu tiên: ").append(task.priority())
+                    .append(" | trạng thái: ").append(statusLabel(task.status()))
+                    .append(" | ưu tiên: ").append(priorityLabel(task.priority()))
                     .append(" | hạn: ").append(task.deadline() == null ? "-"
                             : DATE_TIME.format(task.deadline().atZone(zone)))
                     .append(" | người: ").append(assignees.isBlank() ? "-" : assignees)
@@ -139,6 +139,28 @@ public class AiContextBuilder {
             builder.append('\n');
         }
         return builder.isEmpty() ? "(chưa có tin nhắn trong 7 ngày gần nhất)" : builder.toString();
+    }
+
+    private String statusLabel(String value) {
+        if (value == null) return "-";
+        return switch (value) {
+            case "TODO" -> "Cần làm";
+            case "DOING" -> "Đang làm";
+            case "REVIEW" -> "Chờ nghiệm thu";
+            case "DONE" -> "Đã nghiệm thu";
+            default -> value;
+        };
+    }
+
+    private String priorityLabel(String value) {
+        if (value == null) return "-";
+        return switch (value) {
+            case "LOW" -> "Thấp";
+            case "MEDIUM" -> "Trung bình";
+            case "HIGH" -> "Cao";
+            case "URGENT" -> "Khẩn cấp";
+            default -> value;
+        };
     }
 
     private String truncate(String value, int max) {

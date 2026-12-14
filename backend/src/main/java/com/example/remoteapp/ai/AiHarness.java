@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
@@ -112,21 +114,78 @@ public class AiHarness {
             cleaned = cleaned.trim();
         }
         int start = cleaned.indexOf('{');
-        int end = cleaned.lastIndexOf('}');
-        if (start < 0 || end <= start) {
+        if (start < 0) {
             return new AiChatPayload("READY", cleaned, null, null, properties.getModel(), null);
         }
+        String candidate = cleaned.substring(start);
+        int end = candidate.lastIndexOf('}');
+        if (end > 0) candidate = candidate.substring(0, end + 1);
+
+        JsonNode root = parseJson(candidate);
+        if (root == null) {
+            String extracted = extractAnswer(candidate);
+            if (extracted != null && !extracted.isBlank()) {
+                String answer = truncate(unescape(extracted), 4_000);
+                return new AiChatPayload("READY", answer, null, extractAnswerLinks(answer),
+                        properties.getModel(), null);
+            }
+            return new AiChatPayload("READY", cleaned, null, null, properties.getModel(), null);
+        }
+        String answer = root.path("answer").asText("");
+        if (answer.isBlank()) answer = "Trợ lý AI đã trả lời.";
+        answer = truncate(answer, 4_000);
+        AiChatPayload.Table table = parseTable(root.get("table"));
+        List<AiChatPayload.Link> links = parseLinks(root.get("links"), context);
+        if (links.isEmpty()) links = extractAnswerLinks(answer);
+        return new AiChatPayload("READY", answer, table, links, properties.getModel(), null);
+    }
+
+    private JsonNode parseJson(String candidate) {
         try {
-            JsonNode root = objectMapper.readTree(cleaned.substring(start, end + 1));
-            String answer = root.path("answer").asText("");
-            if (answer.isBlank()) answer = "Trợ lý AI đã trả lời.";
-            answer = truncate(answer, 4_000);
-            AiChatPayload.Table table = parseTable(root.get("table"));
-            List<AiChatPayload.Link> links = parseLinks(root.get("links"), context);
-            return new AiChatPayload("READY", answer, table, links, properties.getModel(), null);
-        } catch (Exception exception) {
-            return new AiChatPayload("READY", cleaned, null, null, properties.getModel(), null);
+            return objectMapper.readTree(candidate);
+        } catch (Exception ignored) {
+            // model đôi khi trả newline chưa escape trong JSON string
         }
+        String sanitized = candidate
+                .replaceAll("(?<!\\\\)\\n", "\\\\n")
+                .replaceAll("(?<!\\\\)\\r", "\\\\r")
+                .replaceAll("(?<!\\\\)\\t", "\\\\t");
+        try {
+            return objectMapper.readTree(sanitized);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String extractAnswer(String candidate) {
+        int marker = candidate.indexOf("\"answer\"");
+        if (marker < 0) return null;
+        int colon = candidate.indexOf(':', marker + 8);
+        if (colon < 0) return null;
+        int quote = candidate.indexOf('"', colon + 1);
+        if (quote < 0) return null;
+        String value = candidate.substring(quote + 1);
+        if (value.endsWith("\"}")) {
+            value = value.substring(0, value.length() - 2);
+        } else if (value.endsWith("\"")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    private String unescape(String value) {
+        return value.replace("\\n", "\n").replace("\\r", "")
+                .replace("\\\"", "\"").replace("\\\\", "\\");
+    }
+
+    private List<AiChatPayload.Link> extractAnswerLinks(String answer) {
+        List<AiChatPayload.Link> links = new ArrayList<>();
+        Matcher matcher = Pattern.compile("https://[^\\s\"'<>]+").matcher(answer);
+        while (matcher.find() && links.size() < 3) {
+            String url = matcher.group().replaceAll("[.,;:)\\]]+$", "");
+            links.add(new AiChatPayload.Link(url, url, null, null));
+        }
+        return links;
     }
 
     private AiChatPayload.Table parseTable(JsonNode node) {
