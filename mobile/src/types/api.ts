@@ -8,6 +8,7 @@ export interface UserDto {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  avatarKey?: string | null;
   aboutMe?: string | null;
   customStatus?: string | null;
   statusExpiresAt?: string | null;
@@ -27,6 +28,8 @@ export interface ProjectDto {
   description?: string | null;
   ownerId: string;
   role: ProjectRole;
+  avatarKey?: string | null;
+  coverKey?: string | null;
   createdAt: string;
 }
 
@@ -44,6 +47,7 @@ export interface MemberDto {
   userId: string;
   fullName: string;
   email: string;
+  avatarKey?: string | null;
   role: ProjectRole;
   joinedAt: string;
 }
@@ -92,6 +96,7 @@ export interface LabelDto {
 export interface TaskAssigneeDto {
   userId: string;
   fullName: string;
+  avatarKey?: string | null;
 }
 
 export interface SubtaskDto {
@@ -140,6 +145,7 @@ export interface CommentDto {
   taskId: string;
   userId: string;
   fullName: string;
+  avatarKey?: string | null;
   content: string;
   createdAt: string;
   updatedAt: string;
@@ -256,6 +262,7 @@ export interface MyStatsDto {
 export interface MemberStatDto {
   userId: string;
   fullName: string;
+  avatarKey?: string | null;
   total: number;
   done: number;
 }
@@ -305,6 +312,7 @@ export interface MessageDto {
   kind?: 'USER' | 'BOT_EVENT';
   botEvent?: BotEventDto | null;
   senderAvatarUrl?: string | null;
+  senderAvatarKey?: string | null;
   attachments?: FileDto[];
   reactions?: ReactionDto[];
   id: string;
@@ -319,6 +327,7 @@ export interface MessageDto {
 
 export interface ConversationDto {
   peerId?: string | null;
+  peerAvatarKey?: string | null;
   canSend?: boolean;
   sendBlockedReason?: string | null;
   muted?: boolean;
@@ -349,7 +358,7 @@ export interface SendMessagePayload {
 }
 
 export interface ReactionDto { emojiKey: string; emoji: string; count: number; userIds: string[] }
-export interface DirectCandidateDto { userId: string; fullName: string; avatarUrl?: string | null; projectNames: string[] }
+export interface DirectCandidateDto { userId: string; fullName: string; avatarUrl?: string | null; avatarKey?: string | null; projectNames: string[] }
 
 // ---------------------------------------------------------------------------
 // Audit

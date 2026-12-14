@@ -633,3 +633,10 @@ Rule/occurrence/delivery là entity trong module chat/reminder. Lưu DB dùng Po
 `project_invite_emails`: `id uuid PK`, `invite_id uuid NOT NULL FK project_invites`, `project_id uuid NOT NULL FK projects`, `actor_id uuid NOT NULL FK users`, `target_email varchar(255) NOT NULL`, `client_request_id uuid NOT NULL`, `request_hash varchar(64) NOT NULL`, `state varchar(16) NOT NULL DEFAULT PENDING CHECK PENDING/SENDING/SENT/FAILED/CANCELLED`, `lease_token uuid NULL`, `lease_until/sent_at timestamptz NULL`, `last_error varchar(200) NULL`, `created_at/updated_at timestamptz NOT NULL DEFAULT now()`.
 
 Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota; `(project_id,target_email,created_at DESC)` cho cooldown; `(invite_id,created_at DESC,id DESC)` cho delivery mới nhất; partial `(state,created_at)` với PENDING/SENDING cho worker. Invite + email request + audit commit cùng nhau. Không sửa migration cũ.
+
+
+## Flyway V14 — Avatar mặc định và ảnh nền dự án
+
+- `users.avatar_key varchar(40) NOT NULL DEFAULT 'user-1'`; dữ liệu cũ backfill `user-N` theo `md5(id)` (pool `user-1`…`user-8`).
+- `projects.avatar_key varchar(40) NOT NULL DEFAULT 'project-1'`, `projects.cover_key varchar(40) NOT NULL DEFAULT 'cover-1'`; dữ liệu cũ backfill `project-N`/`cover-N` theo `md5(id)` (pool `project-1`…`project-8`, `cover-1`…`cover-6`).
+- Đăng ký tài khoản và tạo dự án chọn key ngẫu nhiên trong pool; `PATCH /projects/{id}` chỉ đổi `cover_key` khi client gửi key hợp lệ. Không sửa V1–V13.

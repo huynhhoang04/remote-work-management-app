@@ -95,6 +95,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setFullName(request.fullName().trim());
+        user.setAvatarKey(com.example.remoteapp.common.AvatarPools.randomUserAvatar());
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
         return UserResponse.from(user);

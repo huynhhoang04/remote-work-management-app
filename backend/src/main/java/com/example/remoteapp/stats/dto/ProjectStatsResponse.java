@@ -26,6 +26,6 @@ public record ProjectStatsResponse(long totalTasks, Map<String, Long> perStatus,
      * @param done     số task đã xong
      * @reference docs/plan-backend/02-danh-sach-api.md §7
      */
-    public record MemberStat(UUID userId, String fullName, long total, long done) {
+    public record MemberStat(UUID userId, String fullName, String avatarKey, long total, long done) {
     }
 }

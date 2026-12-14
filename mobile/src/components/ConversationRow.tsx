@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar, Badge, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Badge, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { radius, spacing } from '../theme/tokens';
 import type { ConversationDto } from '../types/api';
-import { colorFromString, formatChatTime, initials } from '../utils/format';
+import { colorFromString, formatChatTime } from '../utils/format';
+import { UserAvatar } from './EntityAvatar';
 
 interface Props {
   conversation: ConversationDto;
@@ -25,12 +26,7 @@ export function ConversationRow({ conversation, onPress }: Props) {
           <Icon source="account-group-outline" size={24} color={color} />
         </View>
       ) : (
-        <Avatar.Text
-          size={48}
-          label={initials(conversation.name)}
-          style={{ backgroundColor: `${color}1F` }}
-          labelStyle={{ color, fontWeight: '700' }}
-        />
+        <UserAvatar size={48} name={conversation.name} avatarKey={conversation.peerAvatarKey} />
       )}
 
       <View style={styles.body}>

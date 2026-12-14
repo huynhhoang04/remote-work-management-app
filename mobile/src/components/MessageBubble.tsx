@@ -1,11 +1,12 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Chip, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Avatar, Button, Chip, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { authImageSource } from '@/api/files';
 import { radius, spacing } from '../theme/tokens';
 import type { FileDto, MessageDto, ReactionDto } from '../types/api';
-import { formatRelative, formatZonedTime, initials } from '../utils/format';
+import { formatRelative, formatZonedTime } from '../utils/format';
 import { STR } from '@/utils/constants';
+import { UserAvatar } from './EntityAvatar';
 
 interface Props {
   message: MessageDto;
@@ -25,19 +26,33 @@ export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, o
   const theme = useTheme();
   return <View style={styles.row}>
     <TouchableRipple disabled={!message.senderId || !onAuthor} onPress={() => { if (message.senderId) onAuthor?.(message.senderId); }} accessibilityLabel={message.senderName}>
-    {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" /> : message.senderAvatarUrl ? <Avatar.Image size={36} source={authImageSource(message.senderAvatarUrl)!} /> : <Avatar.Text size={36} label={initials(message.senderName || STR.chat.botName)} />}
+    {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" /> : <UserAvatar size={36} name={message.senderName || STR.chat.botName} avatarUrl={message.senderAvatarUrl} avatarKey={message.senderAvatarKey} />}
     </TouchableRipple>
     <View style={styles.body}>
-      <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <Text variant="labelSmall" style={{ color: theme.colors.primary }}>{STR.bot.system}</Text> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
-      <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, message.botEvent && { backgroundColor: theme.colors.primaryContainer, padding: spacing.sm }]}>
+      <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <View style={[styles.botBadge, { backgroundColor: theme.colors.primary }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: theme.colors.onPrimary }]}>{STR.bot.system}</Text></View> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
+      <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, message.botEvent ? styles.botBubble : null]}>
         <View>
           {replyTo ? <View style={[styles.reply, { borderLeftColor: theme.colors.primary }]}><Text variant="labelSmall" style={{ color: theme.colors.primary }}>{replyTo.senderName || STR.chat.botName}</Text><Text numberOfLines={2} variant="bodySmall">{replyTo.content}</Text></View> : null}
-          {message.botEvent ? <View style={styles.bot}>
-            <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer, fontWeight: '700' }}>{message.botEvent.eventTitle}</Text>
-            <Text style={{ color: theme.colors.onPrimaryContainer }}>{message.botEvent.eventBody}</Text>
-            <Text style={{ color: theme.colors.onPrimaryContainer }}>{formatZonedTime(message.botEvent.eventAt, message.botEvent.timezone)}</Text>
-            <Text variant="labelSmall" style={{ color: theme.colors.onPrimaryContainer }}>{message.botEvent.timezone}</Text>
-            {message.botEvent.eventUrl ? <Button mode="outlined" icon="link-variant" onPress={() => onUrl?.(message.botEvent!.eventUrl!)}>{STR.bot.openLink}</Button> : null}
+          {message.botEvent ? <View style={[styles.botCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={[styles.botHeader, { backgroundColor: theme.colors.primaryContainer }]}>
+              <Text variant="titleSmall" style={[styles.botTitle, { color: theme.colors.onPrimaryContainer }]}>{message.botEvent.eventTitle}</Text>
+            </View>
+            <View style={styles.botBody}>
+              {message.botEvent.eventBody ? <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{message.botEvent.eventBody}</Text> : null}
+              <View style={styles.botMeta}>
+                <Icon source="calendar-clock-outline" size={16} color={theme.colors.onSurfaceVariant} />
+                <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {formatZonedTime(message.botEvent.eventAt, message.botEvent.timezone)} · {message.botEvent.timezone}
+                </Text>
+              </View>
+              {message.botEvent.eventUrl ? <TouchableRipple borderless onPress={() => onUrl?.(message.botEvent!.eventUrl!)} style={[styles.botLink, { borderTopColor: theme.colors.outlineVariant }]}>
+                <View style={styles.botLinkRow}>
+                  <Icon source="link-variant" size={18} color={theme.colors.primary} />
+                  <Text variant="labelLarge" numberOfLines={1} style={[styles.botLinkText, { color: theme.colors.primary }]}>{STR.bot.openLink}</Text>
+                  <Icon source="chevron-right" size={18} color={theme.colors.primary} />
+                </View>
+              </TouchableRipple> : null}
+            </View>
           </View> : message.content ? <Text variant="bodyMedium">{message.content}</Text> : null}
         </View>
       </TouchableRipple>
@@ -55,7 +70,17 @@ const styles = StyleSheet.create({
   body: { flex: 1 }, sender: { fontWeight: '700' }, meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   bubble: { borderRadius: radius.md, alignSelf: 'flex-start', maxWidth: '100%' },
   reply: { borderLeftWidth: 3, paddingLeft: spacing.sm, marginBottom: spacing.sm },
-  bot: { gap: spacing.sm },
+  botBubble: { alignSelf: 'stretch', maxWidth: 640 },
+  botCard: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
+  botHeader: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  botTitle: { fontWeight: '700', textTransform: 'uppercase' },
+  botBody: { padding: spacing.md, gap: spacing.sm },
+  botMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  botLink: { borderTopWidth: 1, paddingTop: spacing.sm, marginTop: spacing.xs },
+  botLinkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  botLinkText: { flex: 1 },
+  botBadge: { borderRadius: radius.sm, paddingHorizontal: spacing.xs, paddingVertical: 1 },
+  botBadgeText: { fontWeight: '700', fontSize: 10, lineHeight: 14 },
   attachment: { marginTop: spacing.sm, padding: spacing.sm, borderRadius: radius.md, alignSelf: 'flex-start', maxWidth: '100%' }, image: { width: 200, height: 150, borderRadius: radius.sm }, file: { justifyContent: 'flex-start' }, fileLabel: { flexShrink: 1 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
 });

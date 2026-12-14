@@ -92,10 +92,12 @@ class ProjectServiceTest {
         when(projectMemberRepository.save(any(ProjectMember.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        ProjectResponse response = projectService.create(actorId, new ProjectRequest("Do an Mobile", "mo ta"));
+        ProjectResponse response = projectService.create(actorId, new ProjectRequest("Do an Mobile", "mo ta", null));
 
         assertThat(response.role()).isEqualTo("OWNER");
         assertThat(response.ownerId()).isEqualTo(actorId);
+        assertThat(com.example.remoteapp.common.AvatarPools.PROJECT_AVATARS).contains(response.avatarKey());
+        assertThat(com.example.remoteapp.common.AvatarPools.PROJECT_COVERS).contains(response.coverKey());
         verify(auditService).record(eq(actorId), eq(response.id()), eq(AuditAction.PROJECT_CREATED),
                 eq("PROJECT"), eq(response.id()), any());
     }
@@ -123,9 +125,41 @@ class ProjectServiceTest {
         when(projectMemberRepository.findByProjectIdAndUserId(project.getId(), actorId))
                 .thenReturn(Optional.of(member(project.getId(), actorId, ProjectRole.MEMBER)));
 
-        assertThatThrownBy(() -> projectService.update(project.getId(), actorId, new ProjectRequest("Ten moi", null)))
+        assertThatThrownBy(() -> projectService.update(project.getId(), actorId, new ProjectRequest("Ten moi", null, null)))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.PROJECT_FORBIDDEN));
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B1 */
+    @Test
+    void update_appliesValidCover() {
+        Project project = project();
+        UUID actorId = UUID.randomUUID();
+        project.setCoverKey("cover-1");
+        when(projectRepository.findByIdAndDeletedAtIsNull(project.getId())).thenReturn(Optional.of(project));
+        when(projectMemberRepository.findByProjectIdAndUserId(project.getId(), actorId))
+                .thenReturn(Optional.of(member(project.getId(), actorId, ProjectRole.OWNER)));
+        when(projectRepository.save(any(Project.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProjectResponse response = projectService.update(project.getId(), actorId,
+                new ProjectRequest("Ten moi", null, "cover-3"));
+
+        assertThat(response.coverKey()).isEqualTo("cover-3");
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B1 */
+    @Test
+    void update_rejectsUnknownCover() {
+        Project project = project();
+        UUID actorId = UUID.randomUUID();
+        when(projectRepository.findByIdAndDeletedAtIsNull(project.getId())).thenReturn(Optional.of(project));
+        when(projectMemberRepository.findByProjectIdAndUserId(project.getId(), actorId))
+                .thenReturn(Optional.of(member(project.getId(), actorId, ProjectRole.OWNER)));
+
+        assertThatThrownBy(() -> projectService.update(project.getId(), actorId,
+                new ProjectRequest("Ten moi", null, "cover-999")))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §B1 */

@@ -45,7 +45,7 @@ public record TaskResponse(UUID id, UUID projectId, UUID parentTaskId, String ti
      * @param fullName họ tên
      * @reference docs/plan-backend/02-danh-sach-api.md §5
      */
-    public record AssigneeResponse(UUID userId, String fullName) {
+    public record AssigneeResponse(UUID userId, String fullName, String avatarKey) {
     }
 
     /**

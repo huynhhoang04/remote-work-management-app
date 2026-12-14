@@ -1,10 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar, Card, Icon, Text, useTheme } from 'react-native-paper';
+import { Card, Icon, Text, useTheme } from 'react-native-paper';
 import { radius, spacing } from '../theme/tokens';
 import type { ProjectDto } from '../types/api';
-import { colorFromString, formatDate, initials } from '../utils/format';
+import { formatDate } from '../utils/format';
 import { STR } from '../utils/constants';
+import { ProjectAvatar } from './EntityAvatar';
 import { RoleChip } from './RoleChip';
 
 interface Props {
@@ -18,18 +19,12 @@ interface Props {
  */
 export function ProjectCard({ project, onPress }: Props) {
   const theme = useTheme();
-  const avatarColor = colorFromString(project.name);
 
   return (
     <Card mode="elevated" style={styles.card} onPress={() => onPress(project)}>
       <Card.Content style={styles.content}>
         <View style={styles.row}>
-          <Avatar.Text
-            size={44}
-            label={initials(project.name)}
-            style={{ backgroundColor: `${avatarColor}1F` }}
-            labelStyle={[styles.avatarLabel, { color: avatarColor }]}
-          />
+          <ProjectAvatar size={44} name={project.name} avatarKey={project.avatarKey} />
           <View style={styles.middle}>
             <Text variant="titleMedium" numberOfLines={2} style={styles.name}>
               {project.name}
@@ -68,7 +63,6 @@ const styles = StyleSheet.create({
   middle: { flex: 1, marginHorizontal: spacing.md },
   name: { fontWeight: '600', lineHeight: 22 },
   description: { marginTop: 2 },
-  avatarLabel: { fontSize: 16, fontWeight: '700' },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

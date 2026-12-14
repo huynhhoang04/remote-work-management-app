@@ -38,6 +38,10 @@ public class User extends BaseEntity {
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
+    /** Key avatar mặc định trong pool (dùng khi chưa upload ảnh). */
+    @Column(name = "avatar_key", nullable = false, length = 40)
+    private String avatarKey = "user-1";
+
     @Column(name = "about_me", length = 500)
     private String aboutMe;
     @Column(name = "custom_status", length = 100)

@@ -1,14 +1,15 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar, Card, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
+import { Card, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
 import { normalizeError } from '@/api/errors';
 import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
+import { UserAvatar } from '@/components/EntityAvatar';
 import { useProjectStats } from '@/features/stats/hooks';
+import { userAvatarColor } from '@/theme/avatarPools';
 import { radius, spacing, statusColors } from '@/theme/tokens';
 import type { TaskStatus } from '@/types/api';
-import { colorFromString, initials } from '@/utils/format';
 import { STR } from '@/utils/constants';
 
 const STATUSES: TaskStatus[] = ['TODO', 'DOING', 'REVIEW', 'DONE'];
@@ -90,16 +91,10 @@ export default function ProjectStatsScreen() {
                 </Text>
               ) : (
                 stats.data.perMember.map((member) => {
-                  const color = colorFromString(member.userId);
                   const ratio = member.total ? member.done / member.total : 0;
                   return (
                     <View key={member.userId} style={styles.memberRow}>
-                      <Avatar.Text
-                        size={34}
-                        label={initials(member.fullName)}
-                        style={{ backgroundColor: `${color}1F` }}
-                        labelStyle={{ color, fontWeight: '700', fontSize: 12 }}
-                      />
+                      <UserAvatar size={34} name={member.fullName} avatarKey={member.avatarKey} />
                       <View style={styles.memberBody}>
                         <View style={styles.memberHeader}>
                           <Text variant="bodyMedium" numberOfLines={1} style={styles.memberName}>
@@ -109,7 +104,7 @@ export default function ProjectStatsScreen() {
                             {member.done}/{member.total}
                           </Text>
                         </View>
-                        <ProgressBar progress={ratio} color={color} style={styles.memberBar} />
+                        <ProgressBar progress={ratio} color={userAvatarColor(member.avatarKey, member.userId)} style={styles.memberBar} />
                       </View>
                     </View>
                   );

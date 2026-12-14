@@ -296,3 +296,17 @@ Timestamp ISO-8601 UTC; hạn đã hết bị ẩn. PATCH tên trống, kiểu J
 Invite DTO thêm `targetEmail`, `emailDeliveryState` (PENDING/SENDING/SENT/FAILED/CANCELLED), `sentAt`, `nextResendAt`, `lastError`; các trường email null với mã chung. `emailDeliveryState` là trạng thái job mới nhất, SENT nghĩa SMTP đã chấp nhận, không phải xác nhận hộp thư đã đọc. List có thể chứa invite hết hạn để UI hiển thị; không được resend/join invite hết hạn.
 
 Lỗi: `INVITE_EMAIL_MISMATCH` 403, `INVITE_EMAIL_RATE_LIMIT` 429 (60s/người nhận/dự án hoặc 10 yêu cầu mới/giờ/actor), `IDEMPOTENCY_KEY_REUSED` 409; `INVITE_INVALID` 400 cho sai/hết hạn/thu hồi. Quyền/quota/receipt kiểm server; retry cùng request key không tiêu quota/gửi lại. Xem B3 để biết xử lý SMTP chưa xác nhận sau restart.
+
+
+## Bổ sung avatar mặc định và ảnh nền dự án — V14 (14/12/2026)
+
+| DTO | Trường mới |
+|---|---|
+| `UserResponse`, `PublicProfile` | `avatarKey` (`user-1`…`user-8`), random khi đăng ký |
+| `ProjectMemberResponse`, `DirectCandidate` | `avatarKey` của thành viên |
+| `ProjectResponse` | `avatarKey` (`project-1`…`project-8`) và `coverKey` (`cover-1`…`cover-6`), random khi tạo dự án |
+| `MessageResponse` | `senderAvatarKey` |
+| `ConversationResponse` | `peerAvatarKey` cho DIRECT |
+| `TaskResponse.AssigneeResponse`, `CommentResponse`, `ProjectStatsResponse.MemberStat` | `avatarKey` |
+
+`PATCH /projects/{id}` nhận thêm `coverKey` tùy chọn (ADMIN+); key ngoài pool trả 400 `VALIDATION_ERROR`. `avatarUrl` upload vẫn được ưu tiên; khi null client render icon người/cặp hồ sơ theo `avatarKey`. Ảnh nền dự án là các chủ đề công việc trong app (máy tính, lịch, tiến độ, hồ sơ, thời hạn, đội nhóm), không gọi ảnh mạng.

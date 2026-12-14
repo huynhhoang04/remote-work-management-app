@@ -11,6 +11,7 @@ import { api } from './client';
 export interface CreateProjectPayload {
   name: string;
   description?: string;
+  coverKey?: string;
 }
 
 /** API dự án / thành viên / link mời / audit — docs/plan-backend/02-danh-sach-api.md §4. */

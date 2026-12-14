@@ -418,6 +418,8 @@ export const STR = {
     auditEmpty: 'Chưa có hoạt động',
     auditEmptyHint: 'Các thay đổi quan trọng trong dự án sẽ được ghi lại.',
     auditFilter: 'Lọc hành động',
+    coverTitle: 'Ảnh nền dự án',
+    coverHint: 'Chọn ảnh nền hiển thị trên đầu trang dự án.',
   },
 
   audit: {

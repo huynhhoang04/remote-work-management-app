@@ -579,14 +579,17 @@ public class ChatService {
         long unread = unreadCount(conversation.getId(), actorId, member);
         MessageResponse lastMessage = last == null ? null : toMessage(last,
                 userService.namesByIds(senderIds(last)));
+        UUID peer = conversation.getType() == ConversationType.DIRECT
+                ? peerId(conversation.getId(), actorId) : null;
+        boolean canSend = canSend(conversation, actorId);
         return new ConversationResponse(conversation.getId(), conversation.getType().name(),
                 conversation.getProjectId(), name,
                 member == null ? null : member.getLastReadMessageId(), unread, lastMessage,
                 conversation.getCreatedAt(), conversation.getVersion(), conversation.isDefaultChannel(),
-                canSend(conversation, actorId), canSend(conversation, actorId) ? null :
+                canSend, canSend ? null :
                     (conversation.getType() == ConversationType.DIRECT ? "Bạn cần có dự án chung để gửi tin nhắn" : "Vai trò chỉ cho phép xem"),
-                member != null && member.isMuted(), conversation.getType() == ConversationType.DIRECT
-                    ? peerId(conversation.getId(), actorId) : null);
+                member != null && member.isMuted(), peer,
+                peer == null ? null : userService.avatarKey(peer));
     }
 
     /**
@@ -624,6 +627,7 @@ public class ChatService {
                 message.getSenderId(), "BOT_EVENT".equals(message.getKind()) ? "Trợ lý lịch" : names.getOrDefault(message.getSenderId(), ""),
                 message.getContent(), message.getReplyToId(), message.getClientMessageId(),
                 message.getCreatedAt(), message.getKind(), userService.avatarUrl(message.getSenderId()),
+                userService.avatarKey(message.getSenderId()),
                 fileService.listByMessage(message.getId()), reactions.list(message.getId()), message.getBotEvent());
     }
 
@@ -724,7 +728,7 @@ public class ChatService {
                 DirectCandidate old = result.get(member.userId());
                 List<String> names = new ArrayList<>(old == null ? List.of() : old.projectNames());
                 names.add(project.name());
-                result.put(member.userId(), new DirectCandidate(member.userId(), member.fullName(), userService.avatarUrl(member.userId()), names));
+                result.put(member.userId(), new DirectCandidate(member.userId(), member.fullName(), userService.avatarUrl(member.userId()), member.avatarKey(), names));
             }
         }
         String keyword = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT).trim();
@@ -732,7 +736,7 @@ public class ChatService {
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F1 */
-    public record DirectCandidate(UUID userId, String fullName, String avatarUrl, List<String> projectNames) { }
+    public record DirectCandidate(UUID userId, String fullName, String avatarUrl, String avatarKey, List<String> projectNames) { }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     @Transactional(readOnly = true)

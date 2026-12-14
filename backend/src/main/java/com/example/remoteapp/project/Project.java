@@ -34,6 +34,14 @@ public class Project extends BaseEntity {
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
+    /** Key avatar mặc định của dự án. */
+    @Column(name = "avatar_key", nullable = false, length = 40)
+    private String avatarKey = "project-1";
+
+    /** Key ảnh nền của dự án. */
+    @Column(name = "cover_key", nullable = false, length = 40)
+    private String coverKey = "cover-1";
+
     /** Thời điểm soft delete (null = đang hoạt động). */
     @Column(name = "deleted_at")
     private Instant deletedAt;

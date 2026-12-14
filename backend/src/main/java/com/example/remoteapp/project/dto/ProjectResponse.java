@@ -21,6 +21,8 @@ public record ProjectResponse(
         String description,
         UUID ownerId,
         String role,
+        String avatarKey,
+        String coverKey,
         Instant createdAt) {
 
     /**
@@ -33,6 +35,7 @@ public record ProjectResponse(
      */
     public static ProjectResponse from(Project project, String role) {
         return new ProjectResponse(project.getId(), project.getName(), project.getDescription(),
-                project.getOwnerId(), role, project.getCreatedAt());
+                project.getOwnerId(), role, project.getAvatarKey(), project.getCoverKey(),
+                project.getCreatedAt());
     }
 }

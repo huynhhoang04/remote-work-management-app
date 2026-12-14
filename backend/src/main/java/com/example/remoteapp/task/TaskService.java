@@ -896,7 +896,7 @@ public class TaskService {
     private ViewData loadViewData(Collection<Task> tasks) {
         List<UUID> ids = tasks.stream().map(Task::getId).toList();
         if (ids.isEmpty()) {
-            return new ViewData(Map.of(), Map.of(), Map.of(), Map.of());
+            return new ViewData(Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
         }
         Map<UUID, List<TaskAssignee>> assignees = taskAssigneeRepository.findByTaskIdIn(ids).stream()
                 .collect(Collectors.groupingBy(TaskAssignee::getTaskId));
@@ -919,7 +919,8 @@ public class TaskService {
                 .map(TaskAssignee::getUserId)
                 .collect(Collectors.toSet());
         Map<UUID, String> names = userService.namesByIds(userIds);
-        return new ViewData(assignees, labelsByTask, commentCounts, names);
+        Map<UUID, String> avatarKeys = userService.avatarKeysByIds(userIds);
+        return new ViewData(assignees, labelsByTask, commentCounts, names, avatarKeys);
     }
 
     /**
@@ -937,7 +938,8 @@ public class TaskService {
         List<TaskResponse.AssigneeResponse> assignees = data.assignees()
                 .getOrDefault(task.getId(), List.of()).stream()
                 .map(assignee -> new TaskResponse.AssigneeResponse(assignee.getUserId(),
-                        data.names().getOrDefault(assignee.getUserId(), "")))
+                        data.names().getOrDefault(assignee.getUserId(), ""),
+                        data.avatarKeys().getOrDefault(assignee.getUserId(), null)))
                 .toList();
         List<LabelResponse> labels = data.labels().getOrDefault(task.getId(), List.of()).stream()
                 .map(LabelResponse::from)
@@ -969,6 +971,7 @@ public class TaskService {
     private record ViewData(Map<UUID, List<TaskAssignee>> assignees,
                             Map<UUID, List<Label>> labels,
                             Map<UUID, Long> commentCounts,
-                            Map<UUID, String> names) {
+                            Map<UUID, String> names,
+                            Map<UUID, String> avatarKeys) {
     }
 }

@@ -183,9 +183,9 @@ class ChatServiceTest {
         when(permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER))
                 .thenReturn(new ProjectMember());
         when(projectService.listMembers(projectId, actorId)).thenReturn(List.of(
-                new ProjectMemberResponse(actorId, "Actor", "a@example.com", "OWNER",
+                new ProjectMemberResponse(actorId, "Actor", "a@example.com", null, "OWNER",
                         Instant.now()),
-                new ProjectMemberResponse(otherId, "Other", "o@example.com", "MEMBER",
+                new ProjectMemberResponse(otherId, "Other", "o@example.com", null, "MEMBER",
                         Instant.now())));
         when(messageRepository.saveAndFlush(any(Message.class))).thenAnswer(invocation -> {
             Message saved = invocation.getArgument(0);

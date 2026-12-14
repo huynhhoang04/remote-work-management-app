@@ -49,7 +49,7 @@ class AvailabilityServiceTest {
 
     private void givenMember() {
         when(projects.listMembers(project, actor)).thenReturn(List.of(
-                new ProjectMemberResponse(actor, "Owner", "owner@example.com", "OWNER", from)));
+                new ProjectMemberResponse(actor, "Owner", "owner@example.com", null, "OWNER", from)));
     }
 
     private ScheduleEvent busy(Instant start, Instant end) {
@@ -80,8 +80,8 @@ class AvailabilityServiceTest {
     void includesOnlyAssignedTasksInBusyTime() {
         UUID other = UUID.randomUUID();
         when(projects.listMembers(project, actor)).thenReturn(List.of(
-                new ProjectMemberResponse(actor, "Owner", "owner@example.com", "OWNER", from),
-                new ProjectMemberResponse(other, "Member", "member@example.com", "MEMBER", from)));
+                new ProjectMemberResponse(actor, "Owner", "owner@example.com", null, "OWNER", from),
+                new ProjectMemberResponse(other, "Member", "member@example.com", null, "MEMBER", from)));
         when(events.findBusyOverlapping(List.of(actor, other), from, to)).thenReturn(List.of());
         when(tasks.calendarItems(List.of(actor, other), from, to, true)).thenReturn(List.of(
                 new TaskCalendarItem(UUID.randomUUID(), project, "Do an", UUID.randomUUID(),

@@ -134,7 +134,7 @@ export default function ChatRoomScreen() {
     const fingerprint = JSON.stringify({ content, attachmentIds: files.map((file) => file.id), replyToId: reply?.id });
     if (receipt.current?.fingerprint !== fingerprint) receipt.current = { fingerprint, id: createClientMessageId() };
     const clientMessageId = receipt.current.id;
-    const optimistic: MessageDto = { id: `local-${clientMessageId}`, conversationId: id, senderId: user.id, senderName: user.fullName, senderAvatarUrl: user.avatarUrl, content, replyToId: reply?.id, clientMessageId, createdAt: new Date().toISOString(), attachments: files };
+    const optimistic: MessageDto = { id: `local-${clientMessageId}`, conversationId: id, senderId: user.id, senderName: user.fullName, senderAvatarUrl: user.avatarUrl, senderAvatarKey: user.avatarKey, content, replyToId: reply?.id, clientMessageId, createdAt: new Date().toISOString(), attachments: files };
     upsertMessageToCache(cache, optimistic, id);
     try {
       await send.mutateAsync({ content, replyToId: reply?.id, clientMessageId, attachmentIds: files.map((file) => file.id) });

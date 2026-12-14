@@ -2,7 +2,6 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  Avatar,
   Button,
   Card,
   Checkbox,
@@ -19,6 +18,7 @@ import { filesApi } from '@/api/files';
 import { AppButton } from '@/components/AppButton';
 import { AssigneeAvatars } from '@/components/AssigneeAvatars';
 import { ChoiceRow } from '@/components/ChoiceRow';
+import { UserAvatar } from '@/components/EntityAvatar';
 import { MultiSelectDialog } from '@/components/MultiSelectDialog';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { SkeletonList } from '@/components/SkeletonList';
@@ -429,15 +429,9 @@ export default function TaskDetailScreen() {
             ) : comments.data && comments.data.length > 0 ? (
               comments.data.map((comment) => {
                 const mine = comment.userId === user?.id;
-                const color = colorFromString(comment.userId);
                 return (
                   <View key={comment.id} style={styles.commentRow}>
-                    <Avatar.Text
-                      size={34}
-                      label={initials(comment.fullName)}
-                      style={{ backgroundColor: `${color}1F` }}
-                      labelStyle={{ color, fontWeight: '700', fontSize: 12 }}
-                    />
+                    <UserAvatar size={34} name={comment.fullName} avatarKey={comment.avatarKey} />
                     <View style={styles.flex}>
                       <View style={styles.commentHeader}>
                         <Text variant="labelLarge" style={{ fontWeight: '600' }}>

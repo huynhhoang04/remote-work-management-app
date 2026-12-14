@@ -76,9 +76,12 @@ public class TaskCommentService {
                 .findByTaskIdAndDeletedAtIsNullOrderByCreatedAtAsc(taskId);
         Map<UUID, String> names = userService.namesByIds(comments.stream()
                 .map(TaskComment::getUserId).collect(Collectors.toSet()));
+        Map<UUID, String> avatarKeys = userService.avatarKeysByIds(comments.stream()
+                .map(TaskComment::getUserId).collect(Collectors.toSet()));
         return comments.stream()
                 .map(comment -> CommentResponse.from(comment,
-                        names.getOrDefault(comment.getUserId(), "")))
+                        names.getOrDefault(comment.getUserId(), ""),
+                        avatarKeys.getOrDefault(comment.getUserId(), null)))
                 .toList();
     }
 
@@ -112,7 +115,9 @@ public class TaskCommentService {
         }
 
         Map<UUID, String> names = userService.namesByIds(Set.of(actorId));
-        return CommentResponse.from(comment, names.getOrDefault(actorId, ""));
+        Map<UUID, String> avatarKeys = userService.avatarKeysByIds(Set.of(actorId));
+        return CommentResponse.from(comment, names.getOrDefault(actorId, ""),
+                avatarKeys.getOrDefault(actorId, null));
     }
 
     /**

@@ -1,16 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Text, useTheme } from 'react-native-paper';
+import { Card, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { normalizeError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
+import { ProjectCover } from '@/components/ProjectCover';
 import { ProjectForm as ProjectFields } from '@/features/projects/ProjectForm';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { SkeletonList } from '@/components/SkeletonList';
 import { StateView } from '@/components/StateView';
 import { useDeleteProject, useProject, useUpdateProject } from '@/features/projects/hooks';
 import { projectSchema, type ProjectForm } from '@/schemas/project';
+import { PROJECT_COVERS } from '@/theme/avatarPools';
 import { radius, spacing } from '@/theme/tokens';
 import { STR } from '@/utils/constants';
 import { zodResolver } from '@/utils/zodResolver';
@@ -26,6 +28,7 @@ export default function ProjectSettingsScreen() {
   const project = useProject(id);
   const updateProject = useUpdateProject(id);
   const deleteProject = useDeleteProject();
+  const [coverKey, setCoverKey] = useState('cover-1');
 
   const form = useForm<ProjectForm>({
     resolver: zodResolver(projectSchema),
@@ -35,6 +38,7 @@ export default function ProjectSettingsScreen() {
   useEffect(() => {
     if (project.data) {
       form.reset({ name: project.data.name, description: project.data.description ?? '' });
+      setCoverKey(project.data.coverKey ?? 'cover-1');
     }
   }, [project.data, form]);
 
@@ -43,6 +47,7 @@ export default function ProjectSettingsScreen() {
       await updateProject.mutateAsync({
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
+        coverKey,
       });
       show(STR.common.saved);
     } catch (error) {
@@ -88,6 +93,19 @@ export default function ProjectSettingsScreen() {
                 {STR.projectsExtra.editTitle}
               </Text>
               <ProjectFields form={form} />
+              <Text variant="titleSmall" style={styles.cardTitle}>{STR.projectsExtra.coverTitle}</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{STR.projectsExtra.coverHint}</Text>
+              <View style={styles.coverGrid}>
+                {PROJECT_COVERS.map((cover) => (
+                  <TouchableRipple key={cover.key} onPress={() => setCoverKey(cover.key)} style={[styles.coverOption, { borderColor: coverKey === cover.key ? theme.colors.primary : theme.colors.outlineVariant }]}>
+                    <View>
+                      <ProjectCover coverKey={cover.key} iconSize={56} style={styles.coverPreview} />
+                      {coverKey === cover.key ? <View style={styles.coverCheck}><Icon source="check-circle" size={20} color={theme.colors.primary} /></View> : null}
+                      <Text variant="labelSmall" style={styles.coverLabel}>{cover.label}</Text>
+                    </View>
+                  </TouchableRipple>
+                ))}
+              </View>
               <AppButton
                 label={STR.save}
                 icon="content-save-outline"
@@ -128,6 +146,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   card: { borderRadius: radius.lg },
-  cardTitle: { fontWeight: '700', marginBottom: spacing.sm },
+  cardTitle: { fontWeight: '700', marginBottom: spacing.sm, marginTop: spacing.lg },
   button: { marginTop: spacing.md },
+  coverGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm, marginBottom: spacing.md },
+  coverOption: { borderRadius: radius.md, borderWidth: 2, overflow: 'hidden', width: 140 },
+  coverPreview: { height: 72, width: '100%' },
+  coverCheck: { backgroundColor: '#FFFFFF', borderRadius: 12, position: 'absolute', right: 4, top: 4 },
+  coverLabel: { padding: spacing.xs },
 });

@@ -18,7 +18,7 @@ import java.util.UUID;
  */
 public record MessageResponse(UUID id, UUID conversationId, UUID senderId, String senderName,
                               String content, UUID replyToId, UUID clientMessageId,
-                              Instant createdAt, String kind, String senderAvatarUrl,
+                              Instant createdAt, String kind, String senderAvatarUrl, String senderAvatarKey,
                               java.util.List<com.example.remoteapp.file.dto.FileResponse> attachments,
                               java.util.List<ReactionResponse> reactions, BotEventPayload botEvent) {
 }

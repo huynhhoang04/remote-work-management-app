@@ -140,7 +140,7 @@ class TaskServiceTest {
     void create_rejectsAssigneeOutsideProject() {
         givenMember(ownerId, ProjectRole.OWNER);
         when(projectService.listMembers(project.getId(), ownerId)).thenReturn(List.of(
-                new ProjectMemberResponse(ownerId, "Owner", "owner@example.com", "OWNER",
+                new ProjectMemberResponse(ownerId, "Owner", "owner@example.com", null, "OWNER",
                         Instant.now())));
         TaskRequest request = new TaskRequest(project.getId(), "Task", null, null, null, null, null,
                 null, List.of(UUID.randomUUID()), null, null, null, null);
@@ -214,8 +214,8 @@ class TaskServiceTest {
         when(taskRepository.findByIdAndDeletedAtIsNull(taskId)).thenReturn(Optional.of(task));
         when(taskAssigneeRepository.findByTaskId(taskId)).thenReturn(List.of());
         when(projectService.listMembers(project.getId(), ownerId)).thenReturn(List.of(
-                new ProjectMemberResponse(ownerId, "Owner", "o@example.com", "OWNER", Instant.now()),
-                new ProjectMemberResponse(newUserId, "Member", "m@example.com", "MEMBER",
+                new ProjectMemberResponse(ownerId, "Owner", "o@example.com", null, "OWNER", Instant.now()),
+                new ProjectMemberResponse(newUserId, "Member", "m@example.com", null, "MEMBER",
                         Instant.now())));
 
         taskService.setAssignees(taskId, ownerId, new AssigneesRequest(List.of(newUserId), 0L, null, null));

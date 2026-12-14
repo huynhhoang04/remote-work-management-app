@@ -98,6 +98,7 @@ class AuthServiceTest {
 
         assertThat(response.email()).isEqualTo("test@example.com");
         assertThat(response.fullName()).isEqualTo("Nguyen Van A");
+        assertThat(com.example.remoteapp.common.AvatarPools.USER_AVATARS).contains(response.avatarKey());
         verify(userRepository).save(any(User.class));
     }
 

@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar, Text, useTheme } from 'react-native-paper';
+import { Text, useTheme } from 'react-native-paper';
 import { spacing } from '../theme/tokens';
 import type { TaskAssigneeDto } from '../types/api';
-import { colorFromString, initials } from '../utils/format';
+import { UserAvatar } from './EntityAvatar';
 
 interface Props {
   assignees: TaskAssigneeDto[];
@@ -21,21 +21,18 @@ export function AssigneeAvatars({ assignees, size = 24, max = 3 }: Props) {
 
   return (
     <View style={styles.row}>
-      {shown.map((assignee, index) => {
-        const color = colorFromString(assignee.userId);
-        return (
-          <Avatar.Text
-            key={assignee.userId}
-            size={size}
-            label={initials(assignee.fullName)}
-            style={[
-              styles.avatar,
-              { backgroundColor: `${color}26`, borderColor: theme.colors.surface, marginLeft: index === 0 ? 0 : -size * 0.3 },
-            ]}
-            labelStyle={{ color, fontSize: size * 0.4, fontWeight: '700' }}
-          />
-        );
-      })}
+      {shown.map((assignee, index) => (
+        <UserAvatar
+          key={assignee.userId}
+          size={size}
+          name={assignee.fullName}
+          avatarKey={assignee.avatarKey}
+          style={[
+            styles.avatar,
+            { borderColor: theme.colors.surface, marginLeft: index === 0 ? 0 : -size * 0.3 },
+          ]}
+        />
+      ))}
       {remaining > 0 ? (
         <View
           style={[

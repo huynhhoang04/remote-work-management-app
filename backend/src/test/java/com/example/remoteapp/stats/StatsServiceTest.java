@@ -73,7 +73,7 @@ class StatsServiceTest {
                 .thenReturn(Map.of("TODO", 3L, "DONE", 1L));
         when(statsRepository.countProjectOverdue(eq(projectId), any())).thenReturn(2L);
         when(statsRepository.projectMemberStats(projectId)).thenReturn(List.of(
-                new ProjectStatsResponse.MemberStat(actorId, "Actor", 4, 1)));
+                new ProjectStatsResponse.MemberStat(actorId, "Actor", null, 4, 1)));
 
         ProjectStatsResponse response = statsService.getProjectStats(projectId, actorId);
 

@@ -30,8 +30,8 @@ public class UserProfileService {
         if (!actorId.equals(targetId) && !projects.hasCommonProject(actorId, targetId) && !conversations.hasExistingDirect(actorId, targetId))
             throw new AppException(ErrorCode.USER_PROFILE_FORBIDDEN, "Bạn cần có dự án chung hoặc hội thoại cá nhân để xem hồ sơ");
         UserResponse user = UserResponse.from(users.findById(targetId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy người dùng")), clock.instant());
-        return new PublicProfile(user.id(), user.fullName(), user.avatarUrl(), user.aboutMe(), user.customStatus(), user.statusExpiresAt(), user.createdAt());
+        return new PublicProfile(user.id(), user.fullName(), user.avatarUrl(), user.avatarKey(), user.aboutMe(), user.customStatus(), user.statusExpiresAt(), user.createdAt());
     }
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A4 */
-    public record PublicProfile(UUID id, String fullName, String avatarUrl, String aboutMe, String customStatus, Instant statusExpiresAt, Instant createdAt) { }
+    public record PublicProfile(UUID id, String fullName, String avatarUrl, String avatarKey, String aboutMe, String customStatus, Instant statusExpiresAt, Instant createdAt) { }
 }

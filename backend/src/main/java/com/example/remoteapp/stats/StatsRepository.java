@@ -288,7 +288,7 @@ public class StatsRepository {
      */
     public List<ProjectStatsResponse.MemberStat> projectMemberStats(UUID projectId) {
         return jdbcTemplate.query("""
-                select pm.user_id, u.full_name,
+                select pm.user_id, u.full_name, u.avatar_key,
                        count(distinct t.id) as total,
                        count(distinct case when t.status = 'DONE' then t.id end) as done
                 from project_members pm
@@ -297,11 +297,12 @@ public class StatsRepository {
                 left join tasks t on t.id = ta.task_id
                      and t.project_id = ? and t.deleted_at is null
                 where pm.project_id = ?
-                group by pm.user_id, u.full_name
+                group by pm.user_id, u.full_name, u.avatar_key
                 order by u.full_name
                 """, (rs, rowNum) -> new ProjectStatsResponse.MemberStat(
                         rs.getObject("user_id", UUID.class),
                         rs.getString("full_name"),
+                        rs.getString("avatar_key"),
                         rs.getLong("total"),
                         rs.getLong("done")),
                 projectId, projectId);

@@ -16,5 +16,8 @@ public record ProjectRequest(
         String name,
 
         @Size(max = 1000, message = "Mô tả tối đa 1000 ký tự")
-        String description) {
+        String description,
+
+        @Size(max = 40, message = "Ảnh nền tối đa 40 ký tự")
+        String coverKey) {
 }

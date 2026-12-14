@@ -68,8 +68,8 @@ class TaskCommentServiceTest {
     void add_mentionsOtherMembersOnly() {
         when(taskService.requireWritable(task.getId(), actorId)).thenReturn(task);
         when(projectService.listMembers(task.getProjectId(), actorId)).thenReturn(List.of(
-                new ProjectMemberResponse(actorId, "Actor", "a@example.com", "OWNER", Instant.now()),
-                new ProjectMemberResponse(otherId, "Other", "o@example.com", "MEMBER",
+                new ProjectMemberResponse(actorId, "Actor", "a@example.com", null, "OWNER", Instant.now()),
+                new ProjectMemberResponse(otherId, "Other", "o@example.com", null, "MEMBER",
                         Instant.now())));
         when(userService.namesByIds(Set.of(actorId))).thenReturn(Map.of(actorId, "Actor"));
         when(commentRepository.save(any(TaskComment.class))).thenAnswer(invocation -> {

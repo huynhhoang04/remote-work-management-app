@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { spacing } from '../theme/tokens';
 import type { MemberDto } from '../types/api';
-import { colorFromString, initials } from '../utils/format';
+import { UserAvatar } from './EntityAvatar';
 import { RoleChip } from './RoleChip';
 
 interface Props {
@@ -18,17 +18,11 @@ interface Props {
  */
 export function MemberRow({ member, onPress, right }: Props) {
   const theme = useTheme();
-  const avatarColor = colorFromString(member.userId);
 
   return (
     <TouchableRipple onPress={onPress} disabled={!onPress}>
       <View style={styles.row}>
-        <Avatar.Text
-          size={40}
-          label={initials(member.fullName)}
-          style={{ backgroundColor: `${avatarColor}1F` }}
-          labelStyle={[styles.avatarLabel, { color: avatarColor }]}
-        />
+        <UserAvatar size={40} name={member.fullName} avatarKey={member.avatarKey} />
         <View style={styles.info}>
           <Text variant="titleSmall" numberOfLines={1}>
             {member.fullName}
@@ -52,5 +46,4 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   info: { flex: 1 },
-  avatarLabel: { fontSize: 14, fontWeight: '700' },
 });

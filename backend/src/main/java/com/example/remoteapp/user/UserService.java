@@ -205,6 +205,24 @@ public class UserService {
         return userId == null ? null : userRepository.findById(userId).map(User::getAvatarUrl).orElse(null);
     }
 
+    /** Key avatar mặc định công khai cho DTO chat.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Transactional(readOnly = true)
+    public String avatarKey(UUID userId) {
+        return userId == null ? null : userRepository.findById(userId).map(User::getAvatarKey).orElse(null);
+    }
+
+    /** Key avatar theo danh sách người dùng trong một query.
+     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> avatarKeysByIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getAvatarKey, (left, right) -> left));
+    }
+
     /**
      * Cập nhật avatar từ file upload (FR-A04).
      *

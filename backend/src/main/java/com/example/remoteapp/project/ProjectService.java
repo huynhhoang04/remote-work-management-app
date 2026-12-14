@@ -94,6 +94,8 @@ public class ProjectService {
         project.setName(request.name().trim());
         project.setDescription(request.description());
         project.setOwnerId(actorId);
+        project.setAvatarKey(com.example.remoteapp.common.AvatarPools.randomProjectAvatar());
+        project.setCoverKey(com.example.remoteapp.common.AvatarPools.randomProjectCover());
         projectRepository.save(project);
 
         ProjectMember owner = new ProjectMember();
@@ -152,6 +154,12 @@ public class ProjectService {
         Project project = permissionService.requireProject(projectId);
         project.setName(request.name().trim());
         project.setDescription(request.description());
+        if (request.coverKey() != null) {
+            if (!com.example.remoteapp.common.AvatarPools.isValidCover(request.coverKey())) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Ảnh nền dự án không hợp lệ");
+            }
+            project.setCoverKey(request.coverKey());
+        }
         projectRepository.save(project);
         auditService.record(actorId, projectId, AuditAction.PROJECT_UPDATED, ENTITY_TYPE, projectId, null);
         return ProjectResponse.from(project, member.getRole().name());
@@ -315,6 +323,7 @@ public class ProjectService {
                 member.getUserId(),
                 user != null ? user.getFullName() : "(không rõ)",
                 user != null ? user.getEmail() : "",
+                user != null ? user.getAvatarKey() : null,
                 member.getRole().name(),
                 member.getJoinedAt());
     }

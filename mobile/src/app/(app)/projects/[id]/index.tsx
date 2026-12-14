@@ -7,6 +7,8 @@ import { chatApi } from '@/api/chat';
 import { tasksApi } from '@/api/tasks';
 import { normalizeError } from '@/api/errors';
 import { ProjectInviteDialog } from '@/features/projects/ProjectInviteDialog';
+import { ProjectAvatar } from '@/components/EntityAvatar';
+import { ProjectCover } from '@/components/ProjectCover';
 import { RoleChip } from '@/components/RoleChip';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { StateView } from '@/components/StateView';
@@ -108,24 +110,33 @@ export default function ProjectDetailScreen() {
         </Menu>
       ) }} />
       <ScrollView contentContainerStyle={styles.container}>
-        <View style={[styles.projectHeader, { backgroundColor: theme.colors.navigationSurface }]}>
-          <View style={styles.titleRow}>
-            <Text variant="headlineSmall" style={styles.title} onPress={canManage ? () => router.push(`/projects/${id}/settings`) : undefined}>{project.data.name}</Text>
-            <RoleChip role={project.data.role} />
+        <View style={styles.projectHeader}>
+          <ProjectCover coverKey={project.data.coverKey} style={StyleSheet.absoluteFill} />
+          <View style={styles.coverOverlay} />
+          <View style={styles.headerContent}>
+            <View style={styles.titleRow}>
+              <ProjectAvatar size={48} name={project.data.name} avatarKey={project.data.avatarKey} />
+              <View style={styles.titleBlock}>
+                <Text variant="headlineSmall" style={styles.title} onPress={canManage ? () => router.push(`/projects/${id}/settings`) : undefined}>{project.data.name}</Text>
+                <RoleChip role={project.data.role} />
+              </View>
+            </View>
+            {project.data.description ? <Text style={styles.headerDescription}>{project.data.description}</Text> : null}
+            <View style={styles.headerActions}>
+              <Button icon="account-group-outline" textColor="#FFFFFF" onPress={() => router.push(`/projects/${id}/members`)}>{members.data?.length ?? 0} {STR.projects.membersTitle.toLowerCase()}</Button>
+              {canManage ? <Button mode="contained" icon="account-plus-outline" onPress={() => setInviteVisible(true)}>{STR.projects.addMember}</Button> : null}
+            </View>
           </View>
-          {project.data.description ? <Text style={{ color: theme.colors.onSurfaceVariant }}>{project.data.description}</Text> : null}
-          <Button icon="account-group-outline" textColor={theme.colors.link} onPress={() => router.push(`/projects/${id}/members`)}>{members.data?.length ?? 0} {STR.projects.membersTitle.toLowerCase()}</Button>
-          {canManage ? <Button mode="contained" icon="account-plus-outline" onPress={() => setInviteVisible(true)}>{STR.projects.addMember}</Button> : null}
         </View>
         <View style={styles.sectionHeader}>
-          <Text variant="titleMedium" style={styles.title}>{STR.navigation.channels}</Text>
+          <Text variant="titleMedium" style={styles.sectionTitle}>{STR.navigation.channels}</Text>
           {canManage ? <IconButton icon="plus" accessibilityLabel={STR.projects.createChannel} onPress={() => openResource({ kind: 'channel', name: '' })} /> : null}
         </View>
         {channels.data?.map((channel) => <List.Item key={channel.id} title={channel.name} titleStyle={styles.resourceTitle}
           left={(props) => <List.Icon {...props} icon="pound" />} onPress={() => router.push(`/chat/${channel.id}`)}
           right={() => canManage ? <IconButton icon="cog-outline" accessibilityLabel={`${STR.projects.manageResource} ${channel.name}`} onPress={() => openResource({ kind: 'channel', id: channel.id, name: channel.name, version: channel.version, protected: channel.defaultChannel })} /> : null} />)}
         <View style={styles.sectionHeader}>
-          <Text variant="titleMedium" style={styles.title}>{STR.navigation.boards}</Text>
+          <Text variant="titleMedium" style={styles.sectionTitle}>{STR.navigation.boards}</Text>
           {canManage ? <IconButton icon="plus" accessibilityLabel={STR.projects.createBoard} onPress={() => openResource({ kind: 'board', name: '' })} /> : null}
         </View>
         {boards.data?.map((board) => <List.Item key={board.id} title={board.name} titleStyle={styles.resourceTitle}
@@ -154,8 +165,14 @@ export default function ProjectDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 }, container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  projectHeader: { padding: spacing.lg, borderRadius: radius.lg, gap: spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  title: { flex: 1, fontWeight: '700' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
+  projectHeader: { borderRadius: radius.lg, minHeight: 180, overflow: 'hidden' },
+  coverOverlay: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0, backgroundColor: 'rgba(0, 0, 0, 0.42)' },
+  headerContent: { padding: spacing.lg, gap: spacing.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  titleBlock: { flex: 1, alignItems: 'flex-start', gap: spacing.xs },
+  title: { flex: 1, fontWeight: '700', color: '#FFFFFF' }, headerDescription: { color: 'rgba(255, 255, 255, 0.86)' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
+  sectionTitle: { flex: 1, fontWeight: '700' },
   resourceTitle: { fontWeight: '500' },
 });

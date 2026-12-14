@@ -4,9 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dimensions, Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Avatar, Badge, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Badge, Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { authImageSource } from '@/api/files';
 import { useConversations } from '@/features/chat/hooks';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks';
 import { AppNavigationContext } from '@/store/navigation';
@@ -14,7 +13,7 @@ import { useSession } from '@/store/session';
 import type { AppTheme } from '@/theme/paperTheme';
 import { layout, motion, radius, spacing } from '@/theme/tokens';
 import { STR } from '@/utils/constants';
-import { initials } from '@/utils/format';
+import { UserAvatar } from './EntityAvatar';
 import { NavigationDrawer } from './NavigationDrawer';
 
 const destinations: { path: Href; label: string; icon: string }[] = [
@@ -159,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             return <TouchableRipple key={String(item.path)} style={styles.destination} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)}>
               <View style={styles.destinationContent}>
                 <View style={[styles.destinationIcon, selected && { backgroundColor: theme.colors.surfaceSelected }]}>
-                  {item.path === '/profile' ? user?.avatarUrl ? <Avatar.Image size={24} source={authImageSource(user.avatarUrl)!} /> : <Avatar.Text size={24} maxFontSizeMultiplier={1.2} label={initials(user?.fullName)} style={{ backgroundColor: theme.colors.brandPrimary }} color={theme.colors.onBrandPrimary} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
+                  {item.path === '/profile' ? <UserAvatar size={24} name={user?.fullName} avatarUrl={user?.avatarUrl} avatarKey={user?.avatarKey} /> : <Icon source={item.icon} size={24} color={selected ? theme.colors.link : theme.colors.onSurfaceVariant} />}
                   {badge > 0 ? <Badge style={styles.badge}>{badge > 99 ? '99+' : badge}</Badge> : null}
                 </View>
                 <Text style={[styles.destinationLabel, { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant }]}>{item.path === '/deadlines' && fontScale > 1.3 ? STR.navigation.calendarShort : item.label}</Text>

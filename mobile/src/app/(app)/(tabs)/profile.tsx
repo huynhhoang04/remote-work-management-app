@@ -1,16 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar, List, Surface, Text, useTheme } from 'react-native-paper';
+import { List, Surface, Text, useTheme } from 'react-native-paper';
 import { normalizeError } from '@/api/errors';
-import { authImageSource } from '@/api/files';
 import { AppButton } from '@/components/AppButton';
 import { StateView } from '@/components/StateView';
 import { SkeletonList } from '@/components/SkeletonList';
 import { TabHeader } from '@/components/TabHeader';
+import { UserAvatar } from '@/components/EntityAvatar';
 import { useMe } from '@/features/profile/hooks';
 import { layout, radius, spacing } from '@/theme/tokens';
-import { colorFromString, initials } from '@/utils/format';
 import { STR } from '@/utils/constants';
 
 /** Hồ sơ xem nhanh; sửa hồ sơ, trạng thái và cài đặt là các luồng riêng. */
@@ -27,14 +26,13 @@ export default function ProfileScreen() {
   if (me.isPending) return <View style={styles.flex}>{header}<SkeletonList count={2} /></View>;
   if (me.isError || !me.data) return <View style={styles.flex}>{header}<StateView status="error" errorText={normalizeError(me.error).message} onRetry={() => me.refetch()} /></View>;
   const user = me.data;
-  const source = authImageSource(user.avatarUrl);
   const status = !user.statusExpiresAt || new Date(user.statusExpiresAt).getTime() > now ? user.customStatus : null;
   return <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>{header}
     <ScrollView contentContainerStyle={styles.container}>
       <Surface elevation={0} style={[styles.card, { backgroundColor: theme.colors.surface }]}>
         <View style={[styles.banner, { backgroundColor: theme.colors.primaryContainer }]} />
         <View style={styles.identity}>
-          {source ? <Avatar.Image size={80} source={source} /> : <Avatar.Text size={80} maxFontSizeMultiplier={1.2} label={initials(user.fullName)} style={{ backgroundColor: colorFromString(user.fullName) }} />}
+          <UserAvatar size={80} name={user.fullName} avatarUrl={user.avatarUrl} avatarKey={user.avatarKey} />
           <Text variant="headlineSmall" style={styles.name}>{user.fullName}</Text>
           <Text style={{ color: theme.colors.onSurfaceVariant }}>{user.email}</Text>
           {status ? <Text style={{ color: theme.colors.onSurface }}>{status}</Text> : null}
