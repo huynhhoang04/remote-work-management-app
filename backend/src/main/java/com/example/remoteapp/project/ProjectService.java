@@ -159,10 +159,75 @@ public class ProjectService {
                 throw new AppException(ErrorCode.VALIDATION_ERROR, "Ảnh nền dự án không hợp lệ");
             }
             project.setCoverKey(request.coverKey());
+            project.setCoverUrl(null);
         }
         projectRepository.save(project);
         auditService.record(actorId, projectId, AuditAction.PROJECT_UPDATED, ENTITY_TYPE, projectId, null);
         return ProjectResponse.from(project, member.getRole().name());
+    }
+
+    /**
+     * Cập nhật URL avatar dự án sau khi upload ảnh.
+     *
+     * @param projectId dự án
+     * @param actorId   người thực hiện (ADMIN+)
+     * @param avatarUrl URL file hoặc null để dùng avatar pool
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @Transactional
+    public ProjectResponse updateAvatarUrl(UUID projectId, UUID actorId, String avatarUrl) {
+        ProjectMember member = permissionService.requireRole(projectId, actorId, ProjectRole.ADMIN);
+        Project project = permissionService.requireProject(projectId);
+        project.setAvatarUrl(avatarUrl);
+        projectRepository.save(project);
+        auditService.record(actorId, projectId, AuditAction.PROJECT_UPDATED, ENTITY_TYPE, projectId, "avatar");
+        return ProjectResponse.from(project, member.getRole().name());
+    }
+
+    /**
+     * Cập nhật URL ảnh nền dự án sau khi upload.
+     *
+     * @param projectId dự án
+     * @param actorId   người thực hiện (ADMIN+)
+     * @param coverUrl  URL file hoặc null để dùng nền pool
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @Transactional
+    public ProjectResponse updateCoverUrl(UUID projectId, UUID actorId, String coverUrl) {
+        ProjectMember member = permissionService.requireRole(projectId, actorId, ProjectRole.ADMIN);
+        Project project = permissionService.requireProject(projectId);
+        project.setCoverUrl(coverUrl);
+        projectRepository.save(project);
+        auditService.record(actorId, projectId, AuditAction.PROJECT_UPDATED, ENTITY_TYPE, projectId, "cover");
+        return ProjectResponse.from(project, member.getRole().name());
+    }
+
+    /**
+     * Xoá avatar upload để quay lại avatar pool.
+     *
+     * @param projectId dự án
+     * @param actorId   người thực hiện (ADMIN+)
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @Transactional
+    public ProjectResponse clearAvatar(UUID projectId, UUID actorId) {
+        return updateAvatarUrl(projectId, actorId, null);
+    }
+
+    /**
+     * Xoá ảnh nền upload để quay lại nền pool.
+     *
+     * @param projectId dự án
+     * @param actorId   người thực hiện (ADMIN+)
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @Transactional
+    public ProjectResponse clearCover(UUID projectId, UUID actorId) {
+        return updateCoverUrl(projectId, actorId, null);
     }
 
     /**

@@ -420,6 +420,11 @@ export const STR = {
     auditFilter: 'Lọc hành động',
     coverTitle: 'Ảnh nền dự án',
     coverHint: 'Chọn ảnh nền hiển thị trên đầu trang dự án.',
+    avatarTitle: 'Ảnh đại diện dự án',
+    uploadImage: 'Tải ảnh lên',
+    uploadCover: 'Tải ảnh nền lên',
+    useDefault: 'Dùng mặc định',
+    imagePickFailed: 'Không chọn được ảnh',
   },
 
   audit: {

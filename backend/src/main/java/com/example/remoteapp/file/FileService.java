@@ -108,6 +108,24 @@ public class FileService {
     }
 
     /**
+     * Upload ảnh avatar/nền dự án (chỉ ảnh, ≤ 5MB) — ADMIN+ của dự án.
+     *
+     * @param projectId dự án
+     * @param actorId   người upload
+     * @param file      file ảnh
+     * @return URL file để lưu vào dự án
+     * @throws AppException FILE_TYPE_NOT_ALLOWED / FILE_TOO_LARGE / PROJECT_FORBIDDEN
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @Transactional
+    public String storeProjectImage(UUID projectId, UUID actorId, MultipartFile file) {
+        permissionService.requireRole(projectId, actorId, ProjectRole.ADMIN);
+        validate(file, IMAGE_MIME, MAX_AVATAR_BYTES);
+        FileMeta meta = persist(actorId, file, projectId, null, null);
+        return "/api/v1/files/" + meta.getId();
+    }
+
+    /**
      * Mở file để tải về (kiểm quyền theo dự án nếu file gắn dự án).
      *
      * @param actorId người tải

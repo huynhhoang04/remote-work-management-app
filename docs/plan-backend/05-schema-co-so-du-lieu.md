@@ -640,3 +640,8 @@ Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota
 - `users.avatar_key varchar(40) NOT NULL DEFAULT 'user-1'`; dữ liệu cũ backfill `user-N` theo `md5(id)` (pool `user-1`…`user-8`).
 - `projects.avatar_key varchar(40) NOT NULL DEFAULT 'project-1'`, `projects.cover_key varchar(40) NOT NULL DEFAULT 'cover-1'`; dữ liệu cũ backfill `project-N`/`cover-N` theo `md5(id)` (pool `project-1`…`project-8`, `cover-1`…`cover-6`).
 - Đăng ký tài khoản và tạo dự án chọn key ngẫu nhiên trong pool; `PATCH /projects/{id}` chỉ đổi `cover_key` khi client gửi key hợp lệ. Không sửa V1–V13.
+
+
+## Flyway V15 — URL ảnh upload cho dự án
+
+`projects.avatar_url varchar(500) NULL`, `projects.cover_url varchar(500) NULL`. Null nghĩa là dùng key pool; có URL nghĩa là dùng ảnh upload (ưu tiên hơn key). File ảnh vẫn lưu qua `files`/`StorageService`, gắn `project_id` để kiểm quyền thành viên. Không sửa V1–V14.

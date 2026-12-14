@@ -42,6 +42,14 @@ public class Project extends BaseEntity {
     @Column(name = "cover_key", nullable = false, length = 40)
     private String coverKey = "cover-1";
 
+    /** URL avatar upload (ưu tiên hơn avatar_key khi có). */
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
+    /** URL ảnh nền upload (ưu tiên hơn cover_key khi có). */
+    @Column(name = "cover_url", length = 500)
+    private String coverUrl;
+
     /** Thời điểm soft delete (null = đang hoạt động). */
     @Column(name = "deleted_at")
     private Instant deletedAt;

@@ -17,6 +17,7 @@ interface UserAvatarProps extends BaseProps {
 
 interface ProjectAvatarProps extends BaseProps {
   avatarKey?: string | null;
+  avatarUrl?: string | null;
 }
 
 /** Avatar người dùng: ảnh upload nếu có, ngược lại icon người trong pool màu. */
@@ -33,8 +34,10 @@ export function UserAvatar({ size, name, avatarUrl, avatarKey, style }: UserAvat
   );
 }
 
-/** Avatar dự án: icon cặp hồ sơ trong pool màu. */
-export function ProjectAvatar({ size, name, avatarKey, style }: ProjectAvatarProps) {
+/** Avatar dự án: ảnh upload nếu có, ngược lại icon cặp hồ sơ trong pool màu. */
+export function ProjectAvatar({ size, name, avatarKey, avatarUrl, style }: ProjectAvatarProps) {
+  const source = authImageSource(avatarUrl);
+  if (source) return <Avatar.Image size={size} source={source} style={style} />;
   return (
     <Avatar.Icon
       size={size}

@@ -310,3 +310,15 @@ Lỗi: `INVITE_EMAIL_MISMATCH` 403, `INVITE_EMAIL_RATE_LIMIT` 429 (60s/người 
 | `TaskResponse.AssigneeResponse`, `CommentResponse`, `ProjectStatsResponse.MemberStat` | `avatarKey` |
 
 `PATCH /projects/{id}` nhận thêm `coverKey` tùy chọn (ADMIN+); key ngoài pool trả 400 `VALIDATION_ERROR`. `avatarUrl` upload vẫn được ưu tiên; khi null client render icon người/cặp hồ sơ theo `avatarKey`. Ảnh nền dự án là các chủ đề công việc trong app (máy tính, lịch, tiến độ, hồ sơ, thời hạn, đội nhóm), không gọi ảnh mạng.
+
+
+## Bổ sung upload ảnh dự án — V15 (14/12/2026)
+
+| Method | Path | Body/kết quả |
+|---|---|---|
+| POST | `/projects/{id}/avatar` | multipart `file` (ảnh ≤ 5MB), ADMIN+, trả `ProjectResponse` |
+| POST | `/projects/{id}/cover` | multipart `file` (ảnh ≤ 5MB), ADMIN+, trả `ProjectResponse` |
+| DELETE | `/projects/{id}/avatar` | ADMIN+, xoá avatar upload, quay lại `avatarKey` pool |
+| DELETE | `/projects/{id}/cover` | ADMIN+, xoá nền upload, quay lại `coverKey` pool |
+
+`ProjectResponse` thêm `avatarUrl`, `coverUrl`; ảnh upload được ưu tiên hơn key pool. `PATCH /projects/{id}` với `coverKey` xoá `coverUrl` để quay về nền pool. Ảnh dùng module file hiện có (chỉ MIME ảnh, tối đa 5MB); file gắn dự án nên chỉ thành viên dự án đọc được.

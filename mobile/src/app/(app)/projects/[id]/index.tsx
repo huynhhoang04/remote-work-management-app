@@ -111,11 +111,11 @@ export default function ProjectDetailScreen() {
       ) }} />
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.projectHeader}>
-          <ProjectCover coverKey={project.data.coverKey} style={StyleSheet.absoluteFill} />
+          <ProjectCover coverKey={project.data.coverKey} coverUrl={project.data.coverUrl} style={StyleSheet.absoluteFill} />
           <View style={styles.coverOverlay} />
           <View style={styles.headerContent}>
             <View style={styles.titleRow}>
-              <ProjectAvatar size={48} name={project.data.name} avatarKey={project.data.avatarKey} />
+              <ProjectAvatar size={48} name={project.data.name} avatarKey={project.data.avatarKey} avatarUrl={project.data.avatarUrl} />
               <View style={styles.titleBlock}>
                 <Text variant="headlineSmall" style={styles.title} onPress={canManage ? () => router.push(`/projects/${id}/settings`) : undefined}>{project.data.name}</Text>
                 <RoleChip role={project.data.role} />

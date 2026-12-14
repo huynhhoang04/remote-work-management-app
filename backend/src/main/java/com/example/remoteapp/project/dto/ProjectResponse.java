@@ -23,6 +23,8 @@ public record ProjectResponse(
         String role,
         String avatarKey,
         String coverKey,
+        String avatarUrl,
+        String coverUrl,
         Instant createdAt) {
 
     /**
@@ -36,6 +38,6 @@ public record ProjectResponse(
     public static ProjectResponse from(Project project, String role) {
         return new ProjectResponse(project.getId(), project.getName(), project.getDescription(),
                 project.getOwnerId(), role, project.getAvatarKey(), project.getCoverKey(),
-                project.getCreatedAt());
+                project.getAvatarUrl(), project.getCoverUrl(), project.getCreatedAt());
     }
 }

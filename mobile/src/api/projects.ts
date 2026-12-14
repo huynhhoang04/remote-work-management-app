@@ -7,6 +7,7 @@ import type {
   ProjectRole,
 } from '../types/api';
 import { api } from './client';
+import { toFormData, type UploadableFile } from './files';
 
 export interface CreateProjectPayload {
   name: string;
@@ -30,6 +31,30 @@ export const projectsApi = {
 
   update(projectId: string, payload: CreateProjectPayload): Promise<ProjectDto> {
     return api.patch<ProjectDto>(`/projects/${projectId}`, payload).then((response) => response.data);
+  },
+
+  uploadAvatar(projectId: string, file: UploadableFile): Promise<ProjectDto> {
+    return api
+      .post<ProjectDto>(`/projects/${projectId}/avatar`, toFormData(file), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((response) => response.data);
+  },
+
+  uploadCover(projectId: string, file: UploadableFile): Promise<ProjectDto> {
+    return api
+      .post<ProjectDto>(`/projects/${projectId}/cover`, toFormData(file), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((response) => response.data);
+  },
+
+  clearAvatar(projectId: string): Promise<ProjectDto> {
+    return api.delete<ProjectDto>(`/projects/${projectId}/avatar`).then((response) => response.data);
+  },
+
+  clearCover(projectId: string): Promise<ProjectDto> {
+    return api.delete<ProjectDto>(`/projects/${projectId}/cover`).then((response) => response.data);
   },
 
   remove(projectId: string): Promise<void> {

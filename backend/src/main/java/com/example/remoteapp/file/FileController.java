@@ -2,6 +2,8 @@ package com.example.remoteapp.file;
 
 import com.example.remoteapp.common.SecurityUtils;
 import com.example.remoteapp.file.dto.FileResponse;
+import com.example.remoteapp.project.ProjectService;
+import com.example.remoteapp.project.dto.ProjectResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.core.io.InputStreamResource;
@@ -32,15 +34,18 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileController {
 
     private final FileService fileService;
+    private final ProjectService projectService;
 
     /**
      * Khởi tạo controller (constructor injection tường minh).
      *
-     * @param fileService service file
+     * @param fileService    service file
+     * @param projectService service dự án để lưu URL ảnh
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
-    public FileController(FileService fileService) {
+    public FileController(FileService fileService, ProjectService projectService) {
         this.fileService = fileService;
+        this.projectService = projectService;
     }
 
     /**
@@ -89,5 +94,61 @@ public class FileController {
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         fileService.delete(SecurityUtils.currentUserId(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Upload avatar dự án (multipart, ảnh ≤ 5MB) — ADMIN+.
+     *
+     * @param id   dự án
+     * @param file file ảnh
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @PostMapping(value = "/projects/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProjectResponse> uploadProjectAvatar(@PathVariable UUID id,
+                                                               @RequestPart("file") MultipartFile file) {
+        UUID actorId = SecurityUtils.currentUserId();
+        String url = fileService.storeProjectImage(id, actorId, file);
+        return ResponseEntity.ok(projectService.updateAvatarUrl(id, actorId, url));
+    }
+
+    /**
+     * Upload ảnh nền dự án (multipart, ảnh ≤ 5MB) — ADMIN+.
+     *
+     * @param id   dự án
+     * @param file file ảnh
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @PostMapping(value = "/projects/{id}/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProjectResponse> uploadProjectCover(@PathVariable UUID id,
+                                                              @RequestPart("file") MultipartFile file) {
+        UUID actorId = SecurityUtils.currentUserId();
+        String url = fileService.storeProjectImage(id, actorId, file);
+        return ResponseEntity.ok(projectService.updateCoverUrl(id, actorId, url));
+    }
+
+    /**
+     * Xoá avatar upload, quay lại avatar pool — ADMIN+.
+     *
+     * @param id dự án
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @DeleteMapping("/projects/{id}/avatar")
+    public ResponseEntity<ProjectResponse> clearProjectAvatar(@PathVariable UUID id) {
+        return ResponseEntity.ok(projectService.clearAvatar(id, SecurityUtils.currentUserId()));
+    }
+
+    /**
+     * Xoá ảnh nền upload, quay lại nền pool — ADMIN+.
+     *
+     * @param id dự án
+     * @return dự án sau cập nhật
+     * @reference docs/plan-backend/02-danh-sach-api.md §4
+     */
+    @DeleteMapping("/projects/{id}/cover")
+    public ResponseEntity<ProjectResponse> clearProjectCover(@PathVariable UUID id) {
+        return ResponseEntity.ok(projectService.clearCover(id, SecurityUtils.currentUserId()));
     }
 }

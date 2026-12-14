@@ -31,7 +31,7 @@ export function authImageSource(path?: string | null): ImageSourcePropType | und
   return token ? { uri, headers: { Authorization: `Bearer ${token}` } } : { uri };
 }
 
-function toFormData(file: UploadableFile): FormData {
+export function toFormData(file: UploadableFile): FormData {
   const form = new FormData();
   form.append('file', {
     uri: file.uri,

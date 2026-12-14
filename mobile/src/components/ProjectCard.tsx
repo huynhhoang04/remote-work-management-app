@@ -24,7 +24,7 @@ export function ProjectCard({ project, onPress }: Props) {
     <Card mode="elevated" style={styles.card} onPress={() => onPress(project)}>
       <Card.Content style={styles.content}>
         <View style={styles.row}>
-          <ProjectAvatar size={44} name={project.name} avatarKey={project.avatarKey} />
+          <ProjectAvatar size={44} name={project.name} avatarKey={project.avatarKey} avatarUrl={project.avatarUrl} />
           <View style={styles.middle}>
             <Text variant="titleMedium" numberOfLines={2} style={styles.name}>
               {project.name}

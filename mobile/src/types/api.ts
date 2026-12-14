@@ -30,6 +30,8 @@ export interface ProjectDto {
   role: ProjectRole;
   avatarKey?: string | null;
   coverKey?: string | null;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
   createdAt: string;
 }
 

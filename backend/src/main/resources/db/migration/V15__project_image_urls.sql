@@ -1,0 +1,2 @@
+ALTER TABLE projects ADD COLUMN avatar_url VARCHAR(500);
+ALTER TABLE projects ADD COLUMN cover_url VARCHAR(500);
