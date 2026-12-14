@@ -6,6 +6,7 @@ import com.example.remoteapp.common.ErrorCode;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -22,8 +23,9 @@ public class AiChatJobService {
         this.repository = repository;
     }
 
-    /** Tạo job sau commit; unique user_message_id chống trùng. */
-    @Transactional
+    /** Tạo job sau commit; unique user_message_id chống trùng.
+     *  REQUIRES_NEW vì listener chạy AFTER_COMMIT (transaction cũ đã đóng). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void create(AiChatRequestedEvent event) {
         if (repository.findByUserMessageId(event.messageId()).isPresent()) {
             return;

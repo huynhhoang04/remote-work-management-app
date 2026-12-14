@@ -10,10 +10,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.remoteapp.ai.AiChatJobRepository;
+import com.example.remoteapp.ai.AiChatJobService;
+import com.example.remoteapp.ai.AiChatJobState;
+import com.example.remoteapp.ai.AiChatJobWorker;
 import com.example.remoteapp.auth.dto.LoginRequest;
 import com.example.remoteapp.auth.dto.RegisterRequest;
+import com.example.remoteapp.chat.ChatService;
+import com.example.remoteapp.chat.dto.MessageResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +70,18 @@ class BackendIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private AiChatJobRepository aiChatJobRepository;
+
+    @Autowired
+    private AiChatJobService aiChatJobService;
+
+    @Autowired
+    private AiChatJobWorker aiChatJobWorker;
+
+    @Autowired
+    private ChatService chatService;
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §I */
     @Test
     void unknownRoutes_return404AfterAuthentication() throws Exception {
@@ -82,6 +101,62 @@ class BackendIntegrationTest {
         }
         mockMvc.perform(get("/api/v1/does-not-exist"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** @reference docs/plan-cai-to/06-ai-tro-ly.md */
+    @Test
+    void aiMention_createsDurableJobAfterCommit() throws Exception {
+        String email = "ai-" + UUID.randomUUID() + "@example.com";
+        register(email, "password-123", "AI Owner");
+        JsonNode login = login(email, "password-123");
+        String token = login.get("accessToken").asText();
+        UUID actorId = UUID.fromString(login.get("user").get("id").asText());
+
+        String projectBody = mockMvc.perform(post("/api/v1/projects")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"AI QA\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID projectId = UUID.fromString(objectMapper.readTree(projectBody).get("id").asText());
+
+        String conversations = mockMvc.perform(get("/api/v1/conversations")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        UUID conversationId = null;
+        for (JsonNode conversation : objectMapper.readTree(conversations)) {
+            if (projectId.toString().equals(conversation.path("projectId").asText())) {
+                conversationId = UUID.fromString(conversation.path("id").asText());
+                break;
+            }
+        }
+        assertThat(conversationId).isNotNull();
+
+        String messageBody = mockMvc.perform(post("/api/v1/conversations/" + conversationId + "/messages")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"@TroLyAI progress\",\"clientMessageId\":\""
+                                + UUID.randomUUID() + "\",\"mentionAi\":true}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID messageId = UUID.fromString(objectMapper.readTree(messageBody).get("id").asText());
+
+        assertThat(aiChatJobRepository.findByUserMessageId(messageId)).isPresent();
+
+        UUID jobId = aiChatJobService.claimNext();
+        assertThat(jobId).isNotNull();
+        aiChatJobWorker.process(jobId);
+        assertThat(aiChatJobRepository.findById(jobId).orElseThrow().getState())
+                .isEqualTo(AiChatJobState.FAILED);
+
+        List<MessageResponse> messages = chatService.listMessages(conversationId, actorId, null, 50);
+        MessageResponse aiMessage = messages.stream()
+                .filter(message -> "AI".equals(message.kind()))
+                .findFirst().orElse(null);
+        assertThat(aiMessage).isNotNull();
+        assertThat(aiMessage.ai()).isNotNull();
+        assertThat(aiMessage.ai().status()).isEqualTo("FAILED");
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §A1–§A4 */
