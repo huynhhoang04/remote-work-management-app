@@ -372,6 +372,7 @@ export const STR = {
     mentionAiHint: 'Hỏi AI về dự án',
     aiThinking: 'Trợ lý AI đang trả lời…',
     aiUnavailable: 'Trợ lý AI chưa được cấu hình',
+    aiTableHint: 'Vuốt ngang để xem hết bảng',
     mentionLoading: 'Đang tải danh sách…',
     mentionEmpty: 'Không tìm thấy người hoặc công việc phù hợp',
     send: 'Gửi',

@@ -15,6 +15,19 @@ import java.util.Set;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFShape;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTable;
+import org.apache.poi.xslf.usermodel.XSLFTableCell;
+import org.apache.poi.xslf.usermodel.XSLFTableRow;
+import org.apache.poi.xslf.usermodel.XSLFTextShape;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -40,7 +53,10 @@ public class FileService {
             "video/mp4", "video/quicktime", "video/webm",
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
             "text/plain",
             "application/zip");
 
@@ -306,9 +322,53 @@ public class FileService {
                     }));
                     text = builder.toString();
                 }
+            } else if (mime.equals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                    || mime.equals("application/vnd.ms-excel")) {
+                try (Workbook workbook = WorkbookFactory.create(stream)) {
+                    DataFormatter formatter = new DataFormatter();
+                    StringBuilder builder = new StringBuilder();
+                    for (Sheet sheet : workbook) {
+                        builder.append("Sheet: ").append(sheet.getSheetName()).append('\n');
+                        int rowCount = 0;
+                        for (Row row : sheet) {
+                            if (rowCount++ >= 200) break;
+                            int cellCount = 0;
+                            for (Cell cell : row) {
+                                if (cellCount++ >= 30) break;
+                                builder.append(formatter.formatCellValue(cell)).append(" | ");
+                            }
+                            builder.append('\n');
+                        }
+                    }
+                    text = builder.toString();
+                }
+            } else if (mime.equals("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+                    || mime.equals("application/vnd.openxmlformats-officedocument.presentationml.slideshow")) {
+                try (XMLSlideShow slideShow = new XMLSlideShow(stream)) {
+                    StringBuilder builder = new StringBuilder();
+                    int slideNumber = 0;
+                    for (XSLFSlide slide : slideShow.getSlides()) {
+                        builder.append("Slide ").append(++slideNumber).append('\n');
+                        for (XSLFShape shape : slide.getShapes()) {
+                            if (shape instanceof XSLFTextShape textShape) {
+                                String value = textShape.getText();
+                                if (value != null && !value.isBlank()) builder.append(value).append('\n');
+                            } else if (shape instanceof XSLFTable table) {
+                                for (XSLFTableRow row : table.getRows()) {
+                                    for (XSLFTableCell cell : row.getCells()) {
+                                        builder.append(cell.getText()).append(" | ");
+                                    }
+                                    builder.append('\n');
+                                }
+                            }
+                        }
+                    }
+                    text = builder.toString();
+                }
             }
-        } catch (IOException ex) {
-            throw new AppException(ErrorCode.STORAGE_ERROR, "Không đọc được nội dung tài liệu");
+        } catch (Exception ex) {
+            throw new AppException(ErrorCode.STORAGE_ERROR, "Không đọc được nội dung tài liệu: "
+                    + ex.getMessage());
         }
         boolean truncated = text != null && text.length() > maxChars;
         if (truncated) {

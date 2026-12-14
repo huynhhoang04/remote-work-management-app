@@ -157,7 +157,8 @@ AI trả một JSON object:
 - Dữ liệu gửi OpenRouter: chat 7 ngày, task, metadata tài liệu, nội dung tài liệu khi được hỏi,
   project prompt. Chỉ thành viên dự án trigger được; API key ở server.
 - AI có thể bịa; prompt cấm + tool dữ liệu thật + backend validate link/fileId.
-- Trích xuất text: `text/*`, JSON/XML/CSV, PDF, DOCX; ảnh/video chỉ metadata/link.
+- Trích xuất text: `text/*`, JSON/XML/CSV, PDF, DOCX, XLSX/XLS, PPTX/PPSX;
+  ảnh/video chỉ metadata/link (AI không đọc nội dung ảnh).
 - Lịch sử mặc định 7 ngày; cũ hơn phải qua tool.
 - Tạo việc con trực tiếp, user xoá nếu sai.
 - Chưa có quota cứng; có thể thêm rate limit/user sau.

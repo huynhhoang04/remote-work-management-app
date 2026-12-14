@@ -61,7 +61,13 @@ export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
         {ai.table && ai.table.columns.length > 0 && ai.table.rows.length > 0 ? (
           <View style={styles.tableWrap}>
             {ai.table.title ? <Text variant="labelLarge" style={styles.tableTitle}>{ai.table.title}</Text> : null}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              directionalLockEnabled
+              showsHorizontalScrollIndicator
+              contentContainerStyle={styles.tableScrollContent}
+            >
               <View style={[styles.table, { borderColor: theme.colors.outlineVariant }]}>
                 <View style={[styles.tableRow, { backgroundColor: theme.colors.primaryContainer }]}>
                   {ai.table.columns.map((column, index) => (
@@ -85,6 +91,11 @@ export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
                 ))}
               </View>
             </ScrollView>
+            {ai.table.columns.length > 3 ? (
+              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {STR.chat.aiTableHint}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
@@ -120,9 +131,10 @@ const styles = StyleSheet.create({
   body: { gap: spacing.sm, padding: spacing.md },
   tableWrap: { gap: spacing.xs },
   tableTitle: { fontWeight: '700' },
-  table: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
+  tableScrollContent: { paddingRight: spacing.sm },
+  table: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
   tableRow: { flexDirection: 'row' },
-  cell: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 34, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, width: 130 },
+  cell: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 34, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, width: 140 },
   headerCell: { borderTopWidth: 0 },
   links: { borderTopWidth: 1, gap: spacing.xs, paddingTop: spacing.sm },
   linkRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, paddingVertical: spacing.xs },

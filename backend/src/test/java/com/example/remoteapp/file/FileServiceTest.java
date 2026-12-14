@@ -11,10 +11,19 @@ import static org.mockito.Mockito.when;
 
 import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
+import com.example.remoteapp.file.dto.DocumentContent;
 import com.example.remoteapp.file.dto.FileResponse;
 import com.example.remoteapp.project.ProjectPermissionService;
 import com.example.remoteapp.project.ProjectRole;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTextBox;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -100,6 +109,64 @@ class FileServiceTest {
         assertThat(response.url()).startsWith("/api/v1/files/");
         verify(permissionService).requireRole(projectId, actorId, ProjectRole.MEMBER);
         verify(storageService).store(anyString(), any(byte[].class), eq("text/plain"));
+    }
+
+    /** @reference docs/plan-cai-to/06-ai-tro-ly.md */
+    @Test
+    void extractText_readsXlsxCells() throws Exception {
+        byte[] bytes;
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("QA");
+            var row = sheet.createRow(0);
+            row.createCell(0).setCellValue("Doanh thu");
+            row.createCell(1).setCellValue(100);
+            workbook.write(output);
+            bytes = output.toByteArray();
+        }
+        DocumentContent content = extract(bytes, "qa.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        assertThat(content.text()).contains("Sheet: QA").contains("Doanh thu").contains("100");
+    }
+
+    /** @reference docs/plan-cai-to/06-ai-tro-ly.md */
+    @Test
+    void extractText_readsPptxSlides() throws Exception {
+        byte[] bytes;
+        try (XMLSlideShow slideShow = new XMLSlideShow();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            XSLFSlide slide = slideShow.createSlide();
+            XSLFTextBox box = slide.createTextBox();
+            box.setText("Kế hoạch QA AI");
+            slideShow.write(output);
+            bytes = output.toByteArray();
+        }
+        DocumentContent content = extract(bytes, "qa.pptx",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+
+        assertThat(content.text()).contains("Slide 1").contains("Kế hoạch QA AI");
+    }
+
+    private DocumentContent extract(byte[] bytes, String name, String mime) {
+        UUID conversationId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        FileScopeAuthorizer authorizer = org.mockito.Mockito.mock(FileScopeAuthorizer.class);
+        when(authorizer.scope()).thenReturn("CONVERSATION");
+        FileService service = new FileService(fileRepository, storageService, permissionService,
+                List.of(authorizer));
+        FileMeta meta = new FileMeta();
+        meta.setId(fileId);
+        meta.setOwnerId(actorId);
+        meta.setConversationId(conversationId);
+        meta.setMessageId(UUID.randomUUID());
+        meta.setName(name);
+        meta.setMimeType(mime);
+        meta.setSize(bytes.length);
+        meta.setStorageKey("key");
+        when(fileRepository.findById(fileId)).thenReturn(Optional.of(meta));
+        when(storageService.open("key")).thenReturn(new ByteArrayInputStream(bytes));
+        return service.extractText(conversationId, fileId, actorId, 8_000);
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H */

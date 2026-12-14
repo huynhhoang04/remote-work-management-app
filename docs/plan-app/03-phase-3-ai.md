@@ -11,7 +11,7 @@
 - Card AI:
   - header `TRỢ LÝ AI` + badge `AI`;
   - nội dung `answer`;
-  - bảng tiến độ (nếu có), scroll ngang;
+  - bảng tiến độ (nếu có): `ScrollView` ngang, chỉ báo cuộn, hint “Vuốt ngang để xem hết bảng”;
   - danh sách link: file đính kèm tải/chia sẻ, link ngoài mở bằng trình duyệt;
   - trạng thái `FAILED` hiện màu lỗi + thông báo thân thiện.
 - Token `@TroLyAI` trong tin user được tô màu giống màu AI.
@@ -42,4 +42,5 @@
 
 - `MessageBubble` render card AI, bảng, link file/link ngoài.
 - `projectSchema` nhận/từ chối `aiPrompt`.
+- Backend `FileServiceTest` đọc XLSX/PPTX; QA thật với PDF/DOCX/PPTX/XLSX.
 - QA tablet: xem `docs/plan-app/qa-review/qa-14-12-2026/README-ai-tro-ly.md`.
