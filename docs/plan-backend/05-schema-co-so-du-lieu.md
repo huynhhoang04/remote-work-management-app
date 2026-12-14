@@ -645,3 +645,8 @@ Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota
 ## Flyway V15 — URL ảnh upload cho dự án
 
 `projects.avatar_url varchar(500) NULL`, `projects.cover_url varchar(500) NULL`. Null nghĩa là dùng key pool; có URL nghĩa là dùng ảnh upload (ưu tiên hơn key). File ảnh vẫn lưu qua `files`/`StorageService`, gắn `project_id` để kiểm quyền thành viên. Không sửa V1–V14.
+
+
+## Flyway V16 — snapshot mention trên message
+
+`messages.mentions JSONB NULL`: snapshot `{everyone, users:[{id,name}], tasks:[{id,title,status}]}` tại thời điểm gửi. Null với tin cũ và tin bot. Không sửa V1–V15.

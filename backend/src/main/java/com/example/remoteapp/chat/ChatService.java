@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.ReadReceiptResponse;
+import com.example.remoteapp.chat.dto.ChatMentionPayload;
 import com.example.remoteapp.chat.dto.SendMessageRequest;
 import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
@@ -348,7 +349,7 @@ public class ChatService {
                         "Tin nhắn được trả lời không thuộc hội thoại này");
             }
         }
-        Set<UUID> mentioned = resolveMentionRecipients(conversation, actorId, request);
+        MentionResolution mention = resolveMentions(conversation, actorId, request);
 
         Message message = new Message();
         message.setConversationId(conversationId);
@@ -356,14 +357,15 @@ public class ChatService {
         message.setContent(request.content().trim());
         message.setReplyToId(request.replyToId());
         message.setClientMessageId(request.clientMessageId());
+        message.setMentions(mention.payload());
         messageRepository.saveAndFlush(message);
         if (!request.attachmentIds().isEmpty()) fileService.bindChat(conversationId, message.getId(), actorId, request.attachmentIds());
 
         MessageResponse response = toMessage(message,
                 userService.namesByIds(Set.of(actorId)));
         broadcast(conversationId, response);
-        notifyOthers(conversationId, recipients, actorId, response, mentioned);
-        notifyMentions(conversationId, response, mentioned);
+        notifyOthers(conversationId, recipients, actorId, response, mention.recipients());
+        notifyMentions(conversationId, response, mention.recipients());
         return response;
     }
 
@@ -529,34 +531,42 @@ public class ChatService {
     }
 
     /**
-     * Xác định người nhận mention: mọi người, thành viên cụ thể, người tạo/assignee của task.
+     * Xác định người nhận mention và payload lưu trên message.
      *
      * @param conversation hội thoại GROUP
      * @param actorId      người gửi
      * @param request      payload gửi tin
-     * @return tập người nhận đã loại người gửi
+     * @return payload hiển thị + tập người nhận đã loại người gửi
      * @throws AppException VALIDATION_ERROR nếu nhắc ngoài kênh nhóm hoặc sai thành viên/task
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
-    private Set<UUID> resolveMentionRecipients(Conversation conversation, UUID actorId,
-                                               SendMessageRequest request) {
+    private MentionResolution resolveMentions(Conversation conversation, UUID actorId,
+                                              SendMessageRequest request) {
         boolean requested = request.mentionEveryone() || !request.mentionUserIds().isEmpty()
                 || !request.mentionTaskIds().isEmpty();
-        if (!requested) return Set.of();
+        if (!requested) return new MentionResolution(null, Set.of());
         if (conversation.getType() != ConversationType.GROUP) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Chỉ nhắc đến trong kênh nhóm dự án");
         }
         UUID projectId = conversation.getProjectId();
-        Set<UUID> members = projectService.listMembers(projectId, actorId).stream()
-                .map(ProjectMemberResponse::userId).collect(Collectors.toSet());
+        List<ProjectMemberResponse> memberList = projectService.listMembers(projectId, actorId);
+        Map<UUID, String> names = memberList.stream().collect(Collectors.toMap(
+                ProjectMemberResponse::userId, ProjectMemberResponse::fullName, (left, right) -> left));
         Set<UUID> targets = new LinkedHashSet<>();
-        if (request.mentionEveryone()) targets.addAll(members);
+        List<ChatMentionPayload.UserMention> users = new ArrayList<>();
+        Set<UUID> seenUsers = new LinkedHashSet<>();
+        if (request.mentionEveryone()) targets.addAll(names.keySet());
         for (UUID userId : request.mentionUserIds()) {
-            if (userId == null || !members.contains(userId)) {
+            if (userId == null || !names.containsKey(userId)) {
                 throw new AppException(ErrorCode.VALIDATION_ERROR, "Người được nhắc không thuộc dự án");
             }
             targets.add(userId);
+            if (seenUsers.add(userId)) {
+                users.add(new ChatMentionPayload.UserMention(userId, names.get(userId)));
+            }
         }
+        List<ChatMentionPayload.TaskMention> tasks = new ArrayList<>();
+        Set<UUID> seenTasks = new LinkedHashSet<>();
         for (UUID taskId : request.mentionTaskIds()) {
             if (taskId == null) {
                 throw new AppException(ErrorCode.VALIDATION_ERROR, "Công việc được nhắc không hợp lệ");
@@ -568,10 +578,15 @@ public class ChatService {
             }
             if (task.createdBy() != null) targets.add(task.createdBy());
             targets.addAll(task.assigneeIds());
+            if (seenTasks.add(taskId)) {
+                tasks.add(new ChatMentionPayload.TaskMention(taskId, task.title(), task.status()));
+            }
         }
         targets.remove(actorId);
-        return targets;
+        return new MentionResolution(new ChatMentionPayload(request.mentionEveryone(), users, tasks), targets);
     }
+
+    private record MentionResolution(ChatMentionPayload payload, Set<UUID> recipients) { }
 
     /**
      * Broadcast một sự kiện tới topic của hội thoại.
@@ -699,7 +714,8 @@ public class ChatService {
                 message.getContent(), message.getReplyToId(), message.getClientMessageId(),
                 message.getCreatedAt(), message.getKind(), userService.avatarUrl(message.getSenderId()),
                 userService.avatarKey(message.getSenderId()),
-                fileService.listByMessage(message.getId()), reactions.list(message.getId()), message.getBotEvent());
+                fileService.listByMessage(message.getId()), reactions.list(message.getId()), message.getBotEvent(),
+                message.getMentions());
     }
 
     private Set<UUID> senderIds(Message message) { return message.getSenderId() == null ? Set.of() : Set.of(message.getSenderId()); }

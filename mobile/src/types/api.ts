@@ -310,9 +310,16 @@ export interface UnreadCountDto {
 
 export type ConversationType = 'GROUP' | 'DIRECT';
 
+export interface ChatMentionDto {
+  everyone: boolean;
+  users: { id: string; name: string }[];
+  tasks: { id: string; title: string; status: string }[];
+}
+
 export interface MessageDto {
   kind?: 'USER' | 'BOT_EVENT';
   botEvent?: BotEventDto | null;
+  mentions?: ChatMentionDto | null;
   senderAvatarUrl?: string | null;
   senderAvatarKey?: string | null;
   attachments?: FileDto[];

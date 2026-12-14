@@ -196,7 +196,8 @@ public class TaskService {
         permissionService.requireMember(task.getProjectId(), actorId);
         List<UUID> assigneeIds = taskAssigneeRepository.findByTaskId(taskId).stream()
                 .map(TaskAssignee::getUserId).toList();
-        return new MentionTarget(task.getProjectId(), task.getTitle(), task.getCreatedBy(), assigneeIds);
+        return new MentionTarget(task.getProjectId(), task.getTitle(), task.getStatus().name(),
+                task.getCreatedBy(), assigneeIds);
     }
 
     /**
@@ -991,11 +992,13 @@ public class TaskService {
      *
      * @param projectId  dự án của task
      * @param title      tiêu đề
+     * @param status     trạng thái
      * @param createdBy  người tạo
      * @param assigneeIds người đang được giao
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
-    public record MentionTarget(UUID projectId, String title, UUID createdBy, List<UUID> assigneeIds) { }
+    public record MentionTarget(UUID projectId, String title, String status, UUID createdBy,
+                                List<UUID> assigneeIds) { }
 
     private record ViewData(Map<UUID, List<TaskAssignee>> assignees,
                             Map<UUID, List<Label>> labels,

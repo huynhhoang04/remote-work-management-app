@@ -8,6 +8,13 @@ export const PROJECT_AVATAR_COLORS = [
   '#4F6BED', '#2E9E83', '#B45FD1', '#D9822B', '#3D9BB8', '#7A5AF8', '#C95656', '#5B8E4E',
 ];
 
+/** Màu icon/chữ cho 3 loại tag trong chat. */
+export const MENTION_COLORS = {
+  everyone: '#2E9E83',
+  user: '#5B7CE8',
+  task: '#D9822B',
+} as const;
+
 export interface ProjectCoverTheme {
   key: string;
   label: string;

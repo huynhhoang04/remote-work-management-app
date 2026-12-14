@@ -56,4 +56,18 @@ describe('MessageBubble', () => {
     expect(onUrl).toHaveBeenCalledWith('https://zoom.us/j/123');
   });
 
+  test('tô màu mention và mở task card', async () => {
+    const onTask = jest.fn();
+    const mentioned: MessageDto = {
+      ...message,
+      content: '@everyone xem @Họp tuần',
+      mentions: { everyone: true, users: [], tasks: [{ id: 't1', title: 'Họp tuần', status: 'DOING' }] },
+    };
+    const screen = await renderWithTheme(<MessageBubble message={mentioned} isMine={false} onTask={onTask} />);
+    expect(screen.getByText('@everyone')).toBeTruthy();
+    expect(screen.getByText('Họp tuần')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Họp tuần'));
+    expect(onTask).toHaveBeenCalledWith('t1');
+  });
+
 });

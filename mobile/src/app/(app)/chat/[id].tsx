@@ -16,6 +16,7 @@ import { removeMessageFromCache, upsertMessageToCache, useConversation, useMarkC
 import { useMembers } from '@/features/projects/hooks';
 import { useSession } from '@/store/session';
 import { radius, spacing } from '@/theme/tokens';
+import { MENTION_COLORS } from '@/theme/avatarPools';
 import type { FileDto, MessageDto, ReactionDto, ReadReceiptDto } from '@/types/api';
 import { STR } from '@/utils/constants';
 import { createClientMessageId } from '@/utils/id';
@@ -33,6 +34,7 @@ interface MentionOption {
   insert: string;
   description: string;
   icon: string;
+  color: string;
 }
 interface ActiveMention {
   start: number;
@@ -91,17 +93,17 @@ export default function ChatRoomScreen() {
     const query = fold(activeMention.query);
     const options: MentionOption[] = [];
     if (!query || fold(STR.chat.mentionEveryone).includes(query) || 'everyone'.includes(query)) {
-      options.push({ key: 'everyone', kind: 'everyone', label: STR.chat.mentionEveryone, insert: '@everyone ', description: STR.chat.mentionEveryoneHint, icon: 'account-group' });
+      options.push({ key: 'everyone', kind: 'everyone', label: STR.chat.mentionEveryone, insert: '@everyone ', description: STR.chat.mentionEveryoneHint, icon: 'account-group', color: MENTION_COLORS.everyone });
     }
     (members.data ?? [])
       .filter((member) => member.userId !== user?.id)
       .filter((member) => !query || fold(member.fullName).includes(query))
       .slice(0, 8)
-      .forEach((member) => options.push({ key: `user-${member.userId}`, kind: 'user', id: member.userId, label: member.fullName, insert: `@${member.fullName} `, description: STR.chat.mentionMember, icon: 'account' }));
+      .forEach((member) => options.push({ key: `user-${member.userId}`, kind: 'user', id: member.userId, label: member.fullName, insert: `@${member.fullName} `, description: STR.chat.mentionMember, icon: 'account', color: MENTION_COLORS.user }));
     (tasks.data ?? [])
       .filter((task) => !query || fold(task.title).includes(query))
       .slice(0, 8)
-      .forEach((task) => options.push({ key: `task-${task.id}`, kind: 'task', id: task.id, label: task.title, insert: `@${task.title} `, description: STR.chat.mentionTask, icon: 'clipboard-text-outline' }));
+      .forEach((task) => options.push({ key: `task-${task.id}`, kind: 'task', id: task.id, label: task.title, insert: `@${task.title} `, description: STR.chat.mentionTask, icon: 'clipboard-text-outline', color: MENTION_COLORS.task }));
     return options;
   }, [activeMention, canMention, members.data, tasks.data, user?.id]);
   const chronological = useMemo(() => [...(messages.data?.pages ?? [])].reverse().flat(), [messages.data]);
@@ -242,7 +244,7 @@ export default function ChatRoomScreen() {
           onEndReachedThreshold={0.3} onEndReached={() => { if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); }}
           ListFooterComponent={messages.isFetchingNextPage ? <StateView status="loading" /> : undefined}
           ListEmptyComponent={<View><StateView status="empty" icon="message-outline" emptyText={STR.chat.noMessages} emptyHint={STR.chat.noMessagesHint} /></View>}
-          renderItem={({ item }) => <MessageBubble onAuthor={(userId) => router.push(`/users/${userId}`)} message={item} isMine={item.senderId === user?.id} isRead={readSet.has(item.id)} replyTo={item.replyToId ? byId.get(item.replyToId) : null} onLongPress={(message) => { if (!message.id.startsWith('local-')) setAction(message); }} onReaction={toggleReaction} onFile={(file) => void openFile(file)} onUrl={(url) => void openUrl(url)} />} />}
+          renderItem={({ item }) => <MessageBubble onAuthor={(userId) => router.push(`/users/${userId}`)} onTask={(taskId) => router.push(`/tasks/${taskId}`)} message={item} isMine={item.senderId === user?.id} isRead={readSet.has(item.id)} replyTo={item.replyToId ? byId.get(item.replyToId) : null} onLongPress={(message) => { if (!message.id.startsWith('local-')) setAction(message); }} onReaction={toggleReaction} onFile={(file) => void openFile(file)} onUrl={(url) => void openUrl(url)} />} />}
       {!atBottom ? <Button icon="chevron-double-down" mode="contained-tonal" style={styles.jump} onPress={() => { list.current?.scrollToOffset({ offset: 0, animated: true }); setAtBottom(true); setIncoming(0); }}>{STR.chat.jumpBottom}{incoming ? ` · ${incoming}` : ''}</Button> : null}
       {reply ? <View style={styles.inline}><Text style={styles.flex} numberOfLines={2}>{STR.chat.replyingTo} {reply.senderName}: {reply.content}</Text><IconButton icon="close" accessibilityLabel={STR.chat.cancelReply} onPress={() => setReply(null)} /></View> : null}
       {files.length ? <ScrollView horizontal contentContainerStyle={styles.drafts}>{files.map((file) => <Chip key={file.id} onClose={() => removeUpload.mutate(file)} disabled={send.isPending || removeUpload.isPending}>{file.name}</Chip>)}</ScrollView> : null}
@@ -253,7 +255,7 @@ export default function ChatRoomScreen() {
             {mentionOptions.length ? mentionOptions.map((option) => (
               <TouchableRipple key={option.key} onPress={() => applyMention(option)} style={[styles.mentionRow, { borderBottomColor: theme.colors.outlineVariant }]}>
                 <View style={styles.mentionRowContent}>
-                  <Icon source={option.icon} size={22} color={theme.colors.onSurfaceVariant} />
+                  <Icon source={option.icon} size={22} color={option.color} />
                   <View style={styles.mentionLabel}>
                     <Text variant="bodyMedium" numberOfLines={1}>{option.label}</Text>
                     <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>{option.description}</Text>

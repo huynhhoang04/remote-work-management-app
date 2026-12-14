@@ -324,3 +324,18 @@ Lỗi: `INVITE_EMAIL_MISMATCH` 403, `INVITE_EMAIL_RATE_LIMIT` 429 (60s/người 
 | DELETE | `/projects/{id}/cover` | ADMIN+, xoá nền upload, quay lại `coverKey` pool |
 
 `ProjectResponse` thêm `avatarUrl`, `coverUrl`; ảnh upload được ưu tiên hơn key pool. `PATCH /projects/{id}` với `coverKey` xoá `coverUrl` để quay về nền pool. Ảnh dùng module file hiện có (chỉ MIME ảnh, tối đa 5MB); file gắn dự án nên chỉ thành viên dự án đọc được.
+
+
+## Bổ sung snapshot mention trên message — V16 (14/12/2026)
+
+`MessageResponse` thêm `mentions`:
+
+```json
+{
+  "everyone": true,
+  "users": [{ "id": "...", "name": "QA Người thực hiện" }],
+  "tasks": [{ "id": "...", "title": "Họp chuẩn bị báo cáo", "status": "DOING" }]
+}
+```
+
+Backend lưu snapshot này trong `messages.mentions` JSONB khi gửi tin để client tô màu `@everyone`/`@Tên` và render card task; card task bấm mở `/tasks/{id}`. Nhiều task mention tạo nhiều card. Tin cũ hoặc bot có `mentions=null` và hiển thị text thường.
