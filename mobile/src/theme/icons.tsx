@@ -18,6 +18,7 @@ const aliases: Record<string, IconName> = {
   'chart-bar': 'stats-chart-outline', 'chart-box-outline': 'analytics-outline', 'chart-line': 'trending-up-outline',
   laptop: 'laptop-outline', palette: 'color-palette-outline', 'palette-outline': 'color-palette-outline',
   target: 'locate-outline', 'lightning-bolt-outline': 'flash-outline', leaf: 'leaf-outline',
+  sparkles: 'sparkles-outline', 'sparkles-outline': 'sparkles-outline',
   chat: 'chatbubble-outline',
   check: 'checkmark-outline', 'check-all': 'checkmark-done-outline', 'check-circle': 'checkmark-circle', 'check-circle-outline': 'checkmark-circle-outline',
   'checkbox-marked-outline': 'checkbox-outline', 'checkbox-marked': 'checkbox', 'checkbox-blank-outline': 'square-outline',

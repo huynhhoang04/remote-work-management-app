@@ -50,6 +50,10 @@ public class Project extends BaseEntity {
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
 
+    /** Prompt riêng của dự án cho trợ lý AI (do OWNER/ADMIN cấu hình). */
+    @Column(name = "ai_prompt", length = 4000)
+    private String aiPrompt;
+
     /** Thời điểm soft delete (null = đang hoạt động). */
     @Column(name = "deleted_at")
     private Instant deletedAt;

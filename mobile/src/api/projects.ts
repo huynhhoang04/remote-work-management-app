@@ -13,6 +13,7 @@ export interface CreateProjectPayload {
   name: string;
   description?: string;
   coverKey?: string;
+  aiPrompt?: string;
 }
 
 /** API dự án / thành viên / link mời / audit — docs/plan-backend/02-danh-sach-api.md §4. */

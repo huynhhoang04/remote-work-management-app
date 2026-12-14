@@ -22,6 +22,12 @@ spring:
   flyway:
     enabled: true
 
+  task:
+    scheduling:
+      pool:
+        # AI gọi HTTP lâu không được chặn scheduler nhắc deadline/reminder
+        size: ${SCHEDULER_POOL_SIZE:4}
+
   servlet:
     multipart:
       max-file-size: 10MB
@@ -42,6 +48,25 @@ spring:
       mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
 
 app:
+  ai:
+    enabled: ${AI_ENABLED:true}
+    api-key: ${OPENROUTER_API_KEY:}
+    model: ${OPENROUTER_MODEL:}
+    base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+    referer: ${OPENROUTER_APP_URL:https://remoteapp-backend.onrender.com}
+    title: ${OPENROUTER_APP_NAME:RemoteApp}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:45}
+    max-tokens: ${AI_MAX_TOKENS:1500}
+    temperature: ${AI_TEMPERATURE:0.2}
+    history-days: ${AI_HISTORY_DAYS:7}
+    history-limit: ${AI_HISTORY_LIMIT:120}
+    document-limit: ${AI_DOC_LIMIT:50}
+    document-chars: ${AI_DOC_CHARS:8000}
+    max-tool-rounds: ${AI_MAX_TOOL_ROUNDS:4}
+    worker-enabled: ${AI_WORKER_ENABLED:true}
+    worker-interval-ms: ${AI_WORKER_INTERVAL_MS:5000}
+    worker-initial-delay-ms: ${AI_WORKER_INITIAL_DELAY_MS:15000}
+    max-attempts: ${AI_MAX_ATTEMPTS:2}
   email-invite:
     enabled: ${EMAIL_INVITE_ENABLED:true}
     interval-ms: ${EMAIL_INVITE_INTERVAL_MS:15000}

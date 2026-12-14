@@ -28,6 +28,7 @@ import { useProject, useMembers } from '@/features/projects/hooks';
 import {
   useAddComment,
   useAddSubtask,
+  useGenerateSubtasks,
   useChangeTaskStatus,
   useDeleteAttachment,
   useDeleteComment,
@@ -76,6 +77,7 @@ export default function TaskDetailScreen() {
   const changeStatus = useChangeTaskStatus(task.data?.projectId);
   const deleteTask = useDeleteTask();
   const addSubtask = useAddSubtask(id);
+  const generateSubtasks = useGenerateSubtasks(id);
   const updateSubtask = useUpdateSubtask(id);
   const deleteSubtask = useDeleteSubtask(id);
   const uploadAttachment = useUploadAttachment(id);
@@ -130,6 +132,17 @@ export default function TaskDetailScreen() {
     try {
       await addSubtask.mutateAsync(title);
       setSubtaskTitle('');
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const onGenerateSubtasks = async () => {
+    try {
+      const before = task.data?.subtasks.length ?? 0;
+      const updated = await generateSubtasks.mutateAsync();
+      const added = Math.max(0, updated.subtasks.length - before);
+      show(STR.tasks.aiSubtasksCreated.replace('{count}', String(added)));
     } catch (error) {
       showError(error);
     }
@@ -344,6 +357,18 @@ export default function TaskDetailScreen() {
                 ) : null}
               </View>
             ))}
+            {canWrite && !value.parentTaskId && value.description?.trim() ? (
+              <Button
+                mode="outlined"
+                icon="sparkles-outline"
+                loading={generateSubtasks.isPending}
+                disabled={generateSubtasks.isPending}
+                onPress={() => void onGenerateSubtasks()}
+                style={styles.aiSubtasksButton}
+              >
+                {STR.tasks.aiSubtasks}
+              </Button>
+            ) : null}
             {canWrite ? (
               <View style={styles.inlineInput}>
                 <TextInput
@@ -540,6 +565,7 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   subtaskRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   subtaskTitle: { flex: 1 },
+  aiSubtasksButton: { borderRadius: radius.md, marginTop: spacing.sm },
   inlineInput: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   flex: { flex: 1 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },

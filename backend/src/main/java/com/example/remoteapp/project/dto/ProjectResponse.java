@@ -12,6 +12,7 @@ import java.util.UUID;
  * @param description mô tả
  * @param ownerId     chủ dự án
  * @param role        vai trò của người yêu cầu (tiện cho UI ẩn/hiện nút)
+ * @param aiPrompt    prompt riêng của dự án cho trợ lý AI
  * @param createdAt   thời điểm tạo
  * @reference docs/plan-backend/02-danh-sach-api.md §4
  */
@@ -25,6 +26,7 @@ public record ProjectResponse(
         String coverKey,
         String avatarUrl,
         String coverUrl,
+        String aiPrompt,
         Instant createdAt) {
 
     /**
@@ -38,6 +40,7 @@ public record ProjectResponse(
     public static ProjectResponse from(Project project, String role) {
         return new ProjectResponse(project.getId(), project.getName(), project.getDescription(),
                 project.getOwnerId(), role, project.getAvatarKey(), project.getCoverKey(),
-                project.getAvatarUrl(), project.getCoverUrl(), project.getCreatedAt());
+                project.getAvatarUrl(), project.getCoverUrl(), project.getAiPrompt(),
+                project.getCreatedAt());
     }
 }

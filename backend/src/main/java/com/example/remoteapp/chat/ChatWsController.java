@@ -55,7 +55,7 @@ public class ChatWsController {
         chatService.send(request.conversationId(), UUID.fromString(principal.getName()),
                 new SendMessageRequest(request.content(), request.replyToId(),
                         request.clientMessageId(), request.attachmentIds(), request.mentionUserIds(),
-                        request.mentionTaskIds(), request.mentionEveryone()));
+                        request.mentionTaskIds(), request.mentionEveryone(), request.mentionAi()));
     }
 
     /**

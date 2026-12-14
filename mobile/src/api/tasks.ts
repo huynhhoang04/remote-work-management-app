@@ -79,6 +79,12 @@ export const tasksApi = {
     return api.post<TaskDto>(`/tasks/${taskId}/subtasks`, { title }).then((response) => response.data);
   },
 
+  generateSubtasks(taskId: string): Promise<TaskDto> {
+    return api
+      .post<TaskDto>(`/tasks/${taskId}/ai-subtasks`, undefined, { timeout: 90000 })
+      .then((response) => response.data);
+  },
+
   updateSubtask(taskId: string, subtaskId: string, payload: { title?: string; done?: boolean }): Promise<void> {
     return api.patch<void>(`/tasks/${taskId}/subtasks/${subtaskId}`, payload).then(() => undefined);
   },

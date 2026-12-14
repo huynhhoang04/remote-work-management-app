@@ -15,6 +15,7 @@ import com.example.remoteapp.chat.dto.ConversationResponse;
 import com.example.remoteapp.audit.AuditService;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.ChannelRequest;
+import com.example.remoteapp.chat.dto.ChatMentionPayload;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.SendMessageRequest;
 import com.example.remoteapp.common.AppException;
@@ -36,6 +37,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -235,6 +237,37 @@ class ChatServiceTest {
                 anyString(), anyString(), eq("CONVERSATION"), eq(conversationId), isNull());
         verify(notificationService, never()).notify(eq(otherId), eq(NotificationType.MESSAGE),
                 anyString(), anyString(), eq("CONVERSATION"), eq(conversationId), isNull());
+    }
+
+    /** @reference docs/plan-cai-to/06-ai-tro-ly.md */
+    @Test
+    void send_aiMentionPublishesJobEventWithQuestion() {
+        UUID conversationId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        Conversation conversation = conversation(ConversationType.GROUP, conversationId, projectId);
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
+        when(permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER))
+                .thenReturn(new ProjectMember());
+        when(projectService.listMembers(projectId, actorId)).thenReturn(List.of(
+                new ProjectMemberResponse(actorId, "Actor", "a@example.com", null, "OWNER",
+                        Instant.now())));
+        when(messageRepository.saveAndFlush(any(Message.class))).thenAnswer(invocation -> {
+            Message saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(userService.namesByIds(Set.of(actorId))).thenReturn(Map.of(actorId, "Actor"));
+
+        MessageResponse response = chatService.send(conversationId, actorId,
+                new SendMessageRequest("@TroLyAI tiến độ thế nào?", null, UUID.randomUUID(),
+                        List.of(), List.of(), List.of(), false, true));
+
+        ArgumentCaptor<AiChatRequestedEvent> captor = ArgumentCaptor.forClass(AiChatRequestedEvent.class);
+        verify(events).publishEvent(captor.capture());
+        assertThat(captor.getValue().question()).isEqualTo("tiến độ thế nào?");
+        assertThat(captor.getValue().conversationId()).isEqualTo(conversationId);
+        assertThat(response.mentions()).isNotNull();
+        assertThat(response.mentions().ai()).isTrue();
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */

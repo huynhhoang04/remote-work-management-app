@@ -2,15 +2,21 @@ package com.example.remoteapp.file;
 
 import com.example.remoteapp.common.AppException;
 import com.example.remoteapp.common.ErrorCode;
+import com.example.remoteapp.file.dto.DocumentContent;
 import com.example.remoteapp.file.dto.FileResponse;
 import com.example.remoteapp.project.ProjectPermissionService;
 import com.example.remoteapp.project.ProjectRole;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +37,7 @@ public class FileService {
 
     private static final Set<String> ALLOWED_MIME = Set.of(
             "image/jpeg", "image/png", "image/gif", "image/webp",
+            "video/mp4", "video/quicktime", "video/webm",
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -243,6 +250,72 @@ public class FileService {
             boolean images, org.springframework.data.domain.Pageable pageable) {
         authorizer("CONVERSATION").requireRead(conversationId, actorId);
         return fileRepository.media(conversationId, images, pageable).map(FileResponse::from);
+    }
+
+    /**
+     * Danh sách tài liệu đã gửi trong hội thoại (metadata cho harness AI).
+     *
+     * @param conversationId hội thoại
+     * @param actorId        người yêu cầu
+     * @param limit          số tài liệu tối đa
+     * @return metadata tài liệu, mới nhất trước
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional(readOnly = true)
+    public List<FileResponse> listChatDocuments(UUID conversationId, UUID actorId, int limit) {
+        authorizer("CONVERSATION").requireRead(conversationId, actorId);
+        int size = Math.min(Math.max(limit, 1), 100);
+        return fileRepository.findByConversationIdAndMessageIdIsNotNullOrderByCreatedAtDesc(
+                conversationId, PageRequest.of(0, size)).stream().map(FileResponse::from).toList();
+    }
+
+    /**
+     * Trích xuất text của tài liệu thuộc hội thoại để bơm cho AI khi được hỏi.
+     *
+     * @param conversationId hội thoại chứa file
+     * @param fileId         id file
+     * @param actorId        người yêu cầu
+     * @param maxChars       số ký tự tối đa
+     * @return metadata + nội dung (text null nếu không hỗ trợ)
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional(readOnly = true)
+    public DocumentContent extractText(UUID conversationId, UUID fileId, UUID actorId, int maxChars) {
+        FileMeta meta = findFile(fileId);
+        if (!conversationId.equals(meta.getConversationId())) {
+            throw new AppException(ErrorCode.FILE_NOT_FOUND, "Không tìm thấy tài liệu trong hội thoại");
+        }
+        requireReadable(meta, actorId);
+        String mime = meta.getMimeType() == null ? "" : meta.getMimeType().toLowerCase(Locale.ROOT);
+        String text = null;
+        try (InputStream stream = storageService.open(meta.getStorageKey())) {
+            if (mime.startsWith("text/") || mime.equals("application/json")
+                    || mime.equals("application/xml") || mime.equals("text/csv")) {
+                text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            } else if (mime.equals("application/pdf")) {
+                try (PDDocument document = PDDocument.load(stream)) {
+                    text = new PDFTextStripper().getText(document);
+                }
+            } else if (mime.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+                try (XWPFDocument document = new XWPFDocument(stream)) {
+                    StringBuilder builder = new StringBuilder();
+                    document.getParagraphs().forEach(paragraph -> builder.append(paragraph.getText()).append('\n'));
+                    document.getTables().forEach(table -> table.getRows().forEach(row -> {
+                        row.getTableCells().forEach(cell -> builder.append(cell.getText()).append(" | "));
+                        builder.append('\n');
+                    }));
+                    text = builder.toString();
+                }
+            }
+        } catch (IOException ex) {
+            throw new AppException(ErrorCode.STORAGE_ERROR, "Không đọc được nội dung tài liệu");
+        }
+        boolean truncated = text != null && text.length() > maxChars;
+        if (truncated) {
+            text = text.substring(0, maxChars);
+        }
+        return new DocumentContent(meta.getId(), meta.getName(), meta.getMimeType(), meta.getSize(),
+                "/api/v1/files/" + meta.getId(), text, truncated);
     }
 
     /** Xóa upload chưa gửi, URL phải khớp scope.

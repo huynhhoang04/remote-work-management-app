@@ -33,6 +33,7 @@ export interface ProjectDto {
   coverKey?: string | null;
   avatarUrl?: string | null;
   coverUrl?: string | null;
+  aiPrompt?: string | null;
   createdAt: string;
 }
 
@@ -315,11 +316,35 @@ export interface ChatMentionDto {
   everyone: boolean;
   users: { id: string; name: string }[];
   tasks: { id: string; title: string; status: string }[];
+  ai?: boolean;
+}
+
+export interface AiChatTableDto {
+  title?: string | null;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface AiChatLinkDto {
+  title: string;
+  url?: string | null;
+  fileId?: string | null;
+  mimeType?: string | null;
+}
+
+export interface AiChatDto {
+  status: 'READY' | 'FAILED';
+  answer: string;
+  table?: AiChatTableDto | null;
+  links?: AiChatLinkDto[] | null;
+  model?: string | null;
+  error?: string | null;
 }
 
 export interface MessageDto {
-  kind?: 'USER' | 'BOT_EVENT';
+  kind?: 'USER' | 'BOT_EVENT' | 'AI';
   botEvent?: BotEventDto | null;
+  ai?: AiChatDto | null;
   mentions?: ChatMentionDto | null;
   senderAvatarUrl?: string | null;
   senderAvatarKey?: string | null;
@@ -368,6 +393,7 @@ export interface SendMessagePayload {
   mentionUserIds?: string[];
   mentionTaskIds?: string[];
   mentionEveryone?: boolean;
+  mentionAi?: boolean;
 }
 
 export interface ReactionDto { emojiKey: string; emoji: string; count: number; userIds: string[] }

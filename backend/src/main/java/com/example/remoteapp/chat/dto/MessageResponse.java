@@ -21,5 +21,5 @@ public record MessageResponse(UUID id, UUID conversationId, UUID senderId, Strin
                               Instant createdAt, String kind, String senderAvatarUrl, String senderAvatarKey,
                               java.util.List<com.example.remoteapp.file.dto.FileResponse> attachments,
                               java.util.List<ReactionResponse> reactions, BotEventPayload botEvent,
-                              ChatMentionPayload mentions) {
+                              ChatMentionPayload mentions, AiChatPayload ai) {
 }

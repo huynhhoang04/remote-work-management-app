@@ -51,7 +51,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *
  * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §I
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.ai.worker-enabled=false")
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class FeatureIntegrationTest {

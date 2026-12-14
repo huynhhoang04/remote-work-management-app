@@ -655,3 +655,18 @@ Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota
 ## Flyway V17 — ảnh nền hồ sơ cá nhân
 
 `users.cover_key VARCHAR(40) NOT NULL DEFAULT 'profile-1'`; dữ liệu cũ backfill `profile-N` theo `md5(id)` (pool `profile-1`…`profile-4`). Đăng ký tài khoản chọn key ngẫu nhiên; `PATCH /users/me` chỉ nhận key hợp lệ trong pool. Không sửa V1–V16.
+
+## Flyway V18 — trợ lý AI
+
+`projects.ai_prompt VARCHAR(4000) NULL`: prompt riêng của dự án (OWNER/ADMIN sửa). Null = không có.
+
+`ai_chat_jobs`: `id uuid PK`, `conversation_id uuid NOT NULL FK conversations(id)`, `project_id uuid NOT NULL FK projects(id)`, `actor_id uuid NOT NULL FK users(id)`, `user_message_id uuid NOT NULL UNIQUE FK messages(id)`, `question text NOT NULL`, `state varchar(16) NOT NULL DEFAULT 'PENDING'` (PENDING/PROCESSING/SENT/FAILED), `attempts integer NOT NULL DEFAULT 0`, `last_error varchar(500) NULL`, `next_attempt_at timestamptz NOT NULL DEFAULT now()`, `created_at/updated_at timestamptz NOT NULL DEFAULT now()`. Index `(state, next_attempt_at)`.
+
+`messages.ai JSONB NULL`, `messages.ai_job_id UUID UNIQUE NULL FK ai_chat_jobs(id)`. Check `ck_message_sender_kind` mở thêm:
+
+```sql
+(kind='AI' AND sender_id IS NULL AND bot_occurrence_id IS NULL AND bot_event IS NULL
+ AND ai IS NOT NULL AND ai_job_id IS NOT NULL)
+```
+
+Tin AI luôn có `ai_job_id` để chống tạo trùng khi worker retry. Không sửa V1–V17.

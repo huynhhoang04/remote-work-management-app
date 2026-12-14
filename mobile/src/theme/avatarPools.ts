@@ -13,6 +13,7 @@ export const MENTION_COLORS = {
   everyone: '#2E9E83',
   user: '#5B7CE8',
   task: '#D9822B',
+  ai: '#B45FD1',
 } as const;
 
 export interface ProjectCoverTheme {

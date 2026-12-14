@@ -9,7 +9,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
-/** Diễn tập nâng DB V6 có dữ liệu sang V17, chạy lặp không sửa/xóa dữ liệu cũ.
+/** Diễn tập nâng DB V6 có dữ liệu sang V18, chạy lặp không sửa/xóa dữ liệu cũ.
  * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §I */
 @Testcontainers(disabledWithoutDocker=true)
 class MigrationUpgradeTest {
@@ -39,7 +39,7 @@ class MigrationUpgradeTest {
         db.update("insert into schedule_events(id,user_id,title,start_time,end_time) values (?,?,?,'2026-12-10T04:00:00Z','2026-12-10T05:00:00Z')",event,user,"Legacy schedule");
         db.update("insert into project_invites(id,project_id,created_by,code) values (?,?,?,'ABCD1234EFGH')",invite,project,user);
         var latest=Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword()).load();
-        assertThat(latest.migrate().migrationsExecuted).isEqualTo(11);
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(12);
         latest.validate();
         assertThat(db.queryForObject("select avatar_key from users where id=?",String.class,user)).startsWith("user-");
         assertThat(db.queryForObject("select cover_key from users where id=?",String.class,user)).startsWith("profile-");
@@ -48,6 +48,10 @@ class MigrationUpgradeTest {
         assertThat(db.queryForObject("select avatar_url from projects where id=?",String.class,project)).isNull();
         assertThat(db.queryForObject("select cover_url from projects where id=?",String.class,project)).isNull();
         assertThat(db.queryForObject("select mentions from messages where id=?",String.class,message)).isNull();
+        assertThat(db.queryForObject("select ai from messages where id=?",String.class,message)).isNull();
+        assertThat(db.queryForObject("select ai_job_id from messages where id=?",UUID.class,message)).isNull();
+        assertThat(db.queryForObject("select ai_prompt from projects where id=?",String.class,project)).isNull();
+        assertThat(db.queryForObject("select count(*) from ai_chat_jobs",Integer.class)).isZero();
         assertThat(db.queryForObject("select name from conversations where id=?",String.class,channel)).isEqualTo("chung");
         assertThat(db.queryForObject("select is_default from conversations where id=?",Boolean.class,channel)).isTrue();
         assertThat(db.queryForObject("select direct_key from conversations where id=?",String.class,direct)).isEqualTo(key);

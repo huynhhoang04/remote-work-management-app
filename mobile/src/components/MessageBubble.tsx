@@ -8,6 +8,7 @@ import type { FileDto, MessageDto, ReactionDto } from '../types/api';
 import { formatRelative, formatZonedTime } from '../utils/format';
 import { STR } from '@/utils/constants';
 import { UserAvatar } from './EntityAvatar';
+import { AiAnswerCard } from './AiAnswerCard';
 
 interface Props {
   message: MessageDto;
@@ -31,12 +32,14 @@ function escapeRegExp(value: string): string {
 export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, onReaction, onFile, onUrl, onAuthor, onTask }: Props) {
   const theme = useTheme();
   const hasTasks = Boolean(message.mentions?.tasks?.length);
+  const hasAi = Boolean(message.ai);
 
   function renderContent() {
     const mentions = message.mentions;
     if (!mentions) return <Text variant="bodyMedium">{message.content}</Text>;
     const tokens: { text: string; color: string }[] = [];
     if (mentions.everyone) tokens.push({ text: '@everyone', color: MENTION_COLORS.everyone });
+    if (mentions.ai) tokens.push({ text: '@TroLyAI', color: MENTION_COLORS.ai });
     (mentions.users ?? []).forEach((user) => tokens.push({ text: `@${user.name}`, color: MENTION_COLORS.user }));
     (mentions.tasks ?? []).forEach((task) => tokens.push({ text: `@${task.title}`, color: MENTION_COLORS.task }));
     if (!tokens.length) return <Text variant="bodyMedium">{message.content}</Text>;
@@ -53,14 +56,16 @@ export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, o
 
   return <View style={styles.row}>
     <TouchableRipple disabled={!message.senderId || !onAuthor} onPress={() => { if (message.senderId) onAuthor?.(message.senderId); }} accessibilityLabel={message.senderName}>
-    {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" /> : <UserAvatar size={36} name={message.senderName || STR.chat.botName} avatarUrl={message.senderAvatarUrl} avatarKey={message.senderAvatarKey} />}
+    {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" />
+      : message.kind === 'AI' ? <Avatar.Icon size={36} icon="sparkles-outline" />
+      : <UserAvatar size={36} name={message.senderName || STR.chat.botName} avatarUrl={message.senderAvatarUrl} avatarKey={message.senderAvatarKey} />}
     </TouchableRipple>
     <View style={styles.body}>
-      <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <View style={[styles.botBadge, { backgroundColor: theme.colors.primary }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: theme.colors.onPrimary }]}>{STR.bot.system}</Text></View> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
-      <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, message.botEvent || hasTasks ? styles.botBubble : null]}>
+      <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <View style={[styles.botBadge, { backgroundColor: theme.colors.primary }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: theme.colors.onPrimary }]}>{STR.bot.system}</Text></View> : message.kind === 'AI' ? <View style={[styles.botBadge, { backgroundColor: MENTION_COLORS.ai }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: '#FFFFFF' }]}>{STR.bot.ai}</Text></View> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
+      <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, message.botEvent || hasTasks || hasAi ? styles.botBubble : null]}>
         <View>
           {replyTo ? <View style={[styles.reply, { borderLeftColor: theme.colors.primary }]}><Text variant="labelSmall" style={{ color: theme.colors.primary }}>{replyTo.senderName || STR.chat.botName}</Text><Text numberOfLines={2} variant="bodySmall">{replyTo.content}</Text></View> : null}
-          {message.botEvent ? <View style={[styles.botCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+          {message.ai ? <AiAnswerCard ai={message.ai} onFile={onFile} onUrl={onUrl} /> : message.botEvent ? <View style={[styles.botCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
             <View style={[styles.botHeader, { backgroundColor: theme.colors.primaryContainer }]}>
               <Text variant="titleSmall" style={[styles.botTitle, { color: theme.colors.onPrimaryContainer }]}>{message.botEvent.eventTitle}</Text>
             </View>

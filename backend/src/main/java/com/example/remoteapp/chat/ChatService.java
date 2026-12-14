@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.example.remoteapp.chat.dto.CreateDirectRequest;
 import com.example.remoteapp.chat.dto.MessageResponse;
 import com.example.remoteapp.chat.dto.ReadReceiptResponse;
+import com.example.remoteapp.chat.dto.AiChatPayload;
 import com.example.remoteapp.chat.dto.ChatMentionPayload;
 import com.example.remoteapp.chat.dto.SendMessageRequest;
 import com.example.remoteapp.common.AppException;
@@ -360,6 +361,10 @@ public class ChatService {
         message.setMentions(mention.payload());
         messageRepository.saveAndFlush(message);
         if (!request.attachmentIds().isEmpty()) fileService.bindChat(conversationId, message.getId(), actorId, request.attachmentIds());
+        if (mention.payload() != null && mention.payload().ai() && !request.content().isBlank()) {
+            events.publishEvent(new AiChatRequestedEvent(conversationId, conversation.getProjectId(),
+                    actorId, message.getId(), stripAiMention(request.content())));
+        }
 
         MessageResponse response = toMessage(message,
                 userService.namesByIds(Set.of(actorId)));
@@ -542,11 +547,19 @@ public class ChatService {
      */
     private MentionResolution resolveMentions(Conversation conversation, UUID actorId,
                                               SendMessageRequest request) {
+        boolean aiToken = request.content().toLowerCase(java.util.Locale.ROOT).contains("@trolyai");
+        boolean aiRequested = request.mentionAi() || aiToken;
         boolean requested = request.mentionEveryone() || !request.mentionUserIds().isEmpty()
-                || !request.mentionTaskIds().isEmpty();
+                || !request.mentionTaskIds().isEmpty() || aiRequested;
         if (!requested) return new MentionResolution(null, Set.of());
         if (conversation.getType() != ConversationType.GROUP) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Chỉ nhắc đến trong kênh nhóm dự án");
+        }
+        if (request.mentionAi() && !aiToken) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cần tag @TroLyAI để gọi trợ lý AI");
+        }
+        if (aiRequested && stripAiMention(request.content()).isBlank()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhập câu hỏi sau @TroLyAI");
         }
         UUID projectId = conversation.getProjectId();
         List<ProjectMemberResponse> memberList = projectService.listMembers(projectId, actorId);
@@ -583,7 +596,12 @@ public class ChatService {
             }
         }
         targets.remove(actorId);
-        return new MentionResolution(new ChatMentionPayload(request.mentionEveryone(), users, tasks), targets);
+        return new MentionResolution(new ChatMentionPayload(request.mentionEveryone(), users, tasks,
+                aiRequested), targets);
+    }
+
+    private String stripAiMention(String content) {
+        return content.replaceAll("(?i)@trolyai", "").trim();
     }
 
     private record MentionResolution(ChatMentionPayload payload, Set<UUID> recipients) { }
@@ -709,16 +727,122 @@ public class ChatService {
      * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
     private MessageResponse toMessage(Message message, Map<UUID, String> names) {
+        String senderName = "BOT_EVENT".equals(message.getKind()) ? "Trợ lý lịch"
+                : "AI".equals(message.getKind()) ? "Trợ lý AI"
+                : names.getOrDefault(message.getSenderId(), "");
         return new MessageResponse(message.getId(), message.getConversationId(),
-                message.getSenderId(), "BOT_EVENT".equals(message.getKind()) ? "Trợ lý lịch" : names.getOrDefault(message.getSenderId(), ""),
+                message.getSenderId(), senderName,
                 message.getContent(), message.getReplyToId(), message.getClientMessageId(),
                 message.getCreatedAt(), message.getKind(), userService.avatarUrl(message.getSenderId()),
                 userService.avatarKey(message.getSenderId()),
                 fileService.listByMessage(message.getId()), reactions.list(message.getId()), message.getBotEvent(),
-                message.getMentions());
+                message.getMentions(), message.getAi());
     }
 
     private Set<UUID> senderIds(Message message) { return message.getSenderId() == null ? Set.of() : Set.of(message.getSenderId()); }
+
+    /**
+     * Tin gần nhất trong khoảng cho harness AI (mới nhất trước → đảo chronological).
+     *
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional(readOnly = true)
+    public List<MessageResponse> recentMessages(UUID conversationId, UUID actorId, Instant from, int limit) {
+        Conversation conversation = findConversation(conversationId);
+        requireReadable(conversation, actorId);
+        int size = Math.min(Math.max(limit, 1), 200);
+        return chronological(messageRepository.range(conversationId, from, Instant.now(),
+                PageRequest.of(0, size)));
+    }
+
+    /**
+     * Tìm tin cũ theo khoảng + từ khoá cho tool search_chat_messages.
+     *
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional(readOnly = true)
+    public List<MessageResponse> searchMessages(UUID conversationId, UUID actorId, Instant from,
+                                                Instant to, String query, int limit) {
+        Conversation conversation = findConversation(conversationId);
+        requireReadable(conversation, actorId);
+        int size = Math.min(Math.max(limit, 1), 50);
+        Instant start = from == null ? Instant.now().minus(java.time.Duration.ofDays(30)) : from;
+        Instant end = to == null ? Instant.now() : to;
+        String keyword = query == null || query.isBlank() ? null : query.trim();
+        List<Message> found = keyword == null
+                ? messageRepository.range(conversationId, start, end, PageRequest.of(0, size))
+                : messageRepository.search(conversationId, start, end, keyword, PageRequest.of(0, size));
+        return chronological(found);
+    }
+
+    private List<MessageResponse> chronological(List<Message> newestFirst) {
+        List<Message> chronological = new ArrayList<>(newestFirst);
+        Collections.reverse(chronological);
+        Map<UUID, String> names = userService.namesByIds(chronological.stream()
+                .map(Message::getSenderId).filter(java.util.Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new)));
+        return chronological.stream().map(message -> toMessage(message, names)).toList();
+    }
+
+    /**
+     * Ghi tin trả lời của trợ lý AI (idempotent theo job).
+     *
+     * @param conversationId hội thoại nhóm
+     * @param jobId          job AI
+     * @param userMessageId  tin hỏi để reply
+     * @param payload        nội dung có cấu trúc
+     * @return tin AI đã lưu
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional
+    public MessageResponse appendAiMessage(UUID conversationId, UUID jobId, UUID userMessageId,
+                                           AiChatPayload payload) {
+        Conversation channel = conversationRepository.findByIdAndDeletedAtIsNull(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND,
+                        "Không tìm thấy hội thoại"));
+        if (channel.getType() != ConversationType.GROUP) {
+            throw new AppException(ErrorCode.CHAT_REMINDER_INVALID, "Trợ lý AI chỉ trả lời trong kênh dự án");
+        }
+        permissionService.requireProject(channel.getProjectId());
+        Message existing = messageRepository.findByAiJobId(jobId).orElse(null);
+        if (existing != null) {
+            return toMessage(existing, Map.of());
+        }
+        Message message = new Message();
+        message.setConversationId(conversationId);
+        message.setKind("AI");
+        message.setAiJobId(jobId);
+        message.setAi(payload);
+        message.setReplyToId(userMessageId);
+        message.setContent(aiFallback(payload));
+        messageRepository.saveAndFlush(message);
+        MessageResponse response = toMessage(message, Map.of());
+        broadcast(conversationId, response);
+        return response;
+    }
+
+    private String aiFallback(AiChatPayload payload) {
+        StringBuilder builder = new StringBuilder(payload.answer() == null || payload.answer().isBlank()
+                ? "Trợ lý AI đã trả lời." : payload.answer());
+        if (payload.table() != null) {
+            if (payload.table().title() != null && !payload.table().title().isBlank()) {
+                builder.append('\n').append(payload.table().title());
+            }
+            if (payload.table().columns() != null) {
+                builder.append('\n').append(String.join(" | ", payload.table().columns()));
+            }
+            if (payload.table().rows() != null) {
+                payload.table().rows().forEach(row -> builder.append('\n').append(String.join(" | ", row)));
+            }
+        }
+        if (payload.links() != null) {
+            payload.links().forEach(link -> builder.append('\n')
+                    .append(link.title() == null ? "Liên kết" : link.title())
+                    .append(link.url() == null ? "" : ": " + link.url()));
+        }
+        String text = builder.toString();
+        return text.length() > 4000 ? text.substring(0, 4000) : text;
+    }
 
     /** Append nội bộ, bot không có user giả và không nhận kind/payload từ REST/STOMP.
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */

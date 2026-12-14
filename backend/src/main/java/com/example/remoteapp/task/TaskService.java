@@ -533,6 +533,57 @@ public class TaskService {
     }
 
     /**
+     * Thêm nhiều checklist con trong một transaction (dùng cho trợ lý AI).
+     *
+     * @param taskId  task cha
+     * @param actorId người yêu cầu
+     * @param titles  danh sách tiêu đề việc con
+     * @return task cha sau khi thêm
+     * @reference docs/plan-cai-to/06-ai-tro-ly.md
+     */
+    @Transactional
+    public TaskResponse addSubtasks(UUID taskId, UUID actorId, List<String> titles) {
+        Task parent = requireWritable(taskId, actorId);
+        if (parent.getParentTaskId() != null) {
+            throw new AppException(ErrorCode.TASK_PARENT_INVALID,
+                    "Không thể tạo subtask lồng trong subtask");
+        }
+        if (titles == null || titles.isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Danh sách việc con không được để trống");
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> normalized = new ArrayList<>();
+        for (String title : titles) {
+            if (title == null || title.isBlank()) continue;
+            String value = title.trim();
+            if (value.length() > 200) value = value.substring(0, 200);
+            if (seen.add(value.toLowerCase(java.util.Locale.ROOT)) && normalized.size() < 8) {
+                normalized.add(value);
+            }
+        }
+        if (normalized.isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Không có việc con hợp lệ");
+        }
+        double position = taskRepository.maxSiblingPosition(parent.getId());
+        for (String title : normalized) {
+            Task subtask = new Task();
+            subtask.setProjectId(parent.getProjectId());
+            subtask.setBoardId(parent.getBoardId());
+            subtask.setParentTaskId(parent.getId());
+            subtask.setTitle(title);
+            subtask.setStatus(TaskStatus.TODO);
+            subtask.setPriority(parent.getPriority());
+            subtask.setCreatedBy(actorId);
+            position += 1000;
+            subtask.setPosition(position);
+            taskRepository.save(subtask);
+        }
+        auditService.record(actorId, parent.getProjectId(), AuditAction.TASK_CREATED, ENTITY_TYPE,
+                parent.getId(), "ai_subtasks=" + normalized.size());
+        return get(taskId, actorId);
+    }
+
+    /**
      * Cập nhật checklist con (tiêu đề / done).
      *
      * @param taskId    task cha

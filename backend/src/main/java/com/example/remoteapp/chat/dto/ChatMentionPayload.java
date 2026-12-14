@@ -9,9 +9,16 @@ import java.util.UUID;
  * @param everyone có tag mọi người không
  * @param users    thành viên được tag
  * @param tasks    công việc được tag
+ * @param ai       có tag trợ lý AI không
  * @reference docs/plan-backend/02-danh-sach-api.md §8
  */
-public record ChatMentionPayload(boolean everyone, List<UserMention> users, List<TaskMention> tasks) {
+public record ChatMentionPayload(boolean everyone, List<UserMention> users, List<TaskMention> tasks,
+                                 boolean ai) {
+
+    /** Giữ tương thích cho caller cũ (chưa có AI). */
+    public ChatMentionPayload(boolean everyone, List<UserMention> users, List<TaskMention> tasks) {
+        this(everyone, users, tasks, false);
+    }
 
     /**
      * Thành viên được tag.

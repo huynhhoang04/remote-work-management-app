@@ -25,7 +25,7 @@ export default function CreateProjectScreen() {
 
   const form = useForm<ProjectForm>({
     resolver: zodResolver(projectSchema),
-    defaultValues: { name: '', description: '' },
+    defaultValues: { name: '', description: '', aiPrompt: '' },
   });
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -33,6 +33,7 @@ export default function CreateProjectScreen() {
       const project = await createProject.mutateAsync({
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
+        aiPrompt: values.aiPrompt?.trim() || undefined,
       });
       show(STR.projects.created);
       router.replace(`/projects/${project.id}`);

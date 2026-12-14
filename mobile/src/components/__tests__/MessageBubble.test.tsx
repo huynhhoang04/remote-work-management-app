@@ -56,6 +56,50 @@ describe('MessageBubble', () => {
     expect(onUrl).toHaveBeenCalledWith('https://zoom.us/j/123');
   });
 
+  test('card AI hiển thị bảng và mở tài liệu đính kèm', async () => {
+    const onFile = jest.fn();
+    const aiMessage: MessageDto = {
+      ...message,
+      senderId: null,
+      senderName: 'Trợ lý AI',
+      kind: 'AI',
+      content: 'Có 2 việc',
+      replyToId: null,
+      ai: {
+        status: 'READY',
+        answer: 'Có 2 việc đang làm',
+        table: { title: 'Tiến độ', columns: ['Việc', 'Trạng thái'], rows: [['A', 'TODO']] },
+        links: [{ title: 'Tài liệu thiết kế.pdf', fileId: 'f1', mimeType: 'application/pdf' }],
+      },
+    };
+    const screen = await renderWithTheme(<MessageBubble message={aiMessage} isMine={false} onFile={onFile} />);
+    expect(screen.getByText('Có 2 việc đang làm')).toBeTruthy();
+    expect(screen.getByText('Tiến độ')).toBeTruthy();
+    expect(screen.getByText('A')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Tài liệu thiết kế.pdf'));
+    expect(onFile).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'f1',
+      url: '/api/v1/files/f1',
+      mimeType: 'application/pdf',
+    }));
+  });
+
+  test('card AI mở link ngoài https', async () => {
+    const onUrl = jest.fn();
+    const aiMessage: MessageDto = {
+      ...message,
+      senderId: null,
+      senderName: 'Trợ lý AI',
+      kind: 'AI',
+      content: 'Link',
+      replyToId: null,
+      ai: { status: 'READY', answer: 'Link đây', links: [{ title: 'OpenRouter', url: 'https://openrouter.ai' }] },
+    };
+    const screen = await renderWithTheme(<MessageBubble message={aiMessage} isMine={false} onUrl={onUrl} />);
+    await fireEvent.press(screen.getByText('OpenRouter'));
+    expect(onUrl).toHaveBeenCalledWith('https://openrouter.ai');
+  });
+
   test('tô màu mention và mở task card', async () => {
     const onTask = jest.fn();
     const mentioned: MessageDto = {

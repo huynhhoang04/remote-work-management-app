@@ -164,6 +164,17 @@ export function useAddSubtask(taskId: string) {
   });
 }
 
+export function useGenerateSubtasks(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => tasksApi.generateSubtasks(taskId),
+    onSuccess: async (task) => {
+      queryClient.setQueryData(['task', taskId], task);
+      await invalidateTaskSideEffects(queryClient, task.projectId);
+    },
+  });
+}
+
 export function useUpdateSubtask(taskId: string) {
   const queryClient = useQueryClient();
   return useMutation({

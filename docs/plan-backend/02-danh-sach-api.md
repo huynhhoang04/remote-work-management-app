@@ -339,3 +339,32 @@ Lỗi: `INVITE_EMAIL_MISMATCH` 403, `INVITE_EMAIL_RATE_LIMIT` 429 (60s/người 
 ```
 
 Backend lưu snapshot này trong `messages.mentions` JSONB khi gửi tin để client tô màu `@everyone`/`@Tên` và render card task; card task bấm mở `/tasks/{id}`. Nhiều task mention tạo nhiều card. Tin cũ hoặc bot có `mentions=null` và hiển thị text thường.
+
+## Bổ sung trợ lý AI — V18 (14/12/2026)
+
+| Method | Path | Body/kết quả |
+|---|---|---|
+| POST | `/tasks/{id}/ai-subtasks` | Không body; tạo 3–8 việc con từ mô tả; trả `TaskResponse`; 400 nếu task con/không mô tả; 503 `AI_UNAVAILABLE`; 502 `AI_FAILED` |
+
+Chat:
+- `SendMessageRequest`/`WsSendMessageRequest` thêm `mentionAi: boolean`; chỉ GROUP, nội dung phải chứa `@TroLyAI`.
+- `ChatMentionPayload` thêm `ai`; `MessageResponse` thêm `ai`.
+- Tin trả lời của AI có `kind="AI"`, `senderId=null`, `senderName="Trợ lý AI"`, `replyToId` = tin hỏi.
+- `AiChatPayload`:
+
+```json
+{
+  "status": "READY",
+  "answer": "Có 2 việc đang làm",
+  "table": { "title": "Tiến độ", "columns": ["Việc", "Trạng thái"], "rows": [["A", "TODO"]] },
+  "links": [{ "title": "Tài liệu.pdf", "url": "/api/v1/files/...", "fileId": "...", "mimeType": "application/pdf" }],
+  "model": "google/gemini-3-flash-preview",
+  "error": null
+}
+```
+
+Project:
+- `ProjectRequest`/`ProjectResponse` thêm `aiPrompt` (≤4000); `PATCH /projects/{id}` lưu/xoá prompt (ADMIN+).
+
+Lỗi mới: `AI_UNAVAILABLE` (503), `AI_FAILED` (502). Cấu hình/harness chi tiết:
+`docs/plan-cai-to/06-ai-tro-ly.md`.

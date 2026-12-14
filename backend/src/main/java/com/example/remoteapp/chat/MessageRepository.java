@@ -17,6 +17,44 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F3 */
     Optional<Message> findByBotOccurrenceId(UUID occurrenceId);
 
+    /** Tin AI theo job — chống tạo trùng khi worker retry. */
+    Optional<Message> findByAiJobId(UUID aiJobId);
+
+    /**
+     * Tin trong một khoảng thời gian, mới nhất trước (dùng cho harness AI).
+     *
+     * @param conversation hội thoại
+     * @param from         mốc bắt đầu
+     * @param to           mốc kết thúc
+     * @param pageable     giới hạn số lượng
+     * @return tin mới nhất trước
+     */
+    @org.springframework.data.jpa.repository.Query("select m from Message m where m.conversationId=:conversation "
+            + "and m.deletedAt is null and m.createdAt >= :from and m.createdAt < :to "
+            + "order by m.createdAt desc, m.id desc")
+    List<Message> range(@org.springframework.data.repository.query.Param("conversation") UUID conversation,
+            @org.springframework.data.repository.query.Param("from") Instant from,
+            @org.springframework.data.repository.query.Param("to") Instant to, Pageable pageable);
+
+    /**
+     * Tìm tin cũ theo khoảng thời gian + từ khoá (tool search_chat_messages).
+     *
+     * @param conversation hội thoại
+     * @param from         mốc bắt đầu
+     * @param to           mốc kết thúc
+     * @param query        từ khoá (null = không lọc)
+     * @param pageable     giới hạn số lượng
+     * @return tin mới nhất trước
+     */
+    @org.springframework.data.jpa.repository.Query("select m from Message m where m.conversationId=:conversation "
+            + "and m.deletedAt is null and m.createdAt >= :from and m.createdAt < :to "
+            + "and lower(m.content) like lower(concat('%', :query, '%')) "
+            + "order by m.createdAt desc, m.id desc")
+    List<Message> search(@org.springframework.data.repository.query.Param("conversation") UUID conversation,
+            @org.springframework.data.repository.query.Param("from") Instant from,
+            @org.springframework.data.repository.query.Param("to") Instant to,
+            @org.springframework.data.repository.query.Param("query") String query, Pageable pageable);
+
     /** Cursor ổn định với các tin có cùng timestamp.
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     @org.springframework.data.jpa.repository.Query(value = "select * from messages where conversation_id=:conversation and deleted_at is null "

@@ -39,4 +39,15 @@ public interface FileRepository extends JpaRepository<FileMeta, UUID> {
      * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §H
      */
     List<FileMeta> findByMessageIdOrderByCreatedAtAsc(UUID messageId);
+
+    /**
+     * Danh sách tài liệu đã gửi trong một hội thoại (chỉ file có messageId).
+     *
+     * @param conversationId hội thoại
+     * @param pageable       giới hạn số lượng
+     * @return file mới nhất trước
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
+     */
+    org.springframework.data.domain.Page<FileMeta> findByConversationIdAndMessageIdIsNotNullOrderByCreatedAtDesc(
+            UUID conversationId, org.springframework.data.domain.Pageable pageable);
 }

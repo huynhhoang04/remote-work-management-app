@@ -267,3 +267,36 @@ select count(*) from files;
 # Device token đã đăng ký
 select user_id, platform, last_active_at from devices order by created_at desc limit 5;
 ```
+
+---
+
+## 10. OpenRouter — trợ lý AI
+
+### 10.1 Biến môi trường
+
+| Biến | Bắt buộc | Ghi chú |
+|---|---|---|
+| `OPENROUTER_API_KEY` | Có | Secret; set trên Render dashboard, không commit. |
+| `OPENROUTER_MODEL` | Có | Slug model có tool calling; ví dụ `google/gemini-3-flash-preview`. |
+| `OPENROUTER_BASE_URL` | Không | Mặc định `https://openrouter.ai/api/v1`. |
+| `OPENROUTER_APP_URL` / `OPENROUTER_APP_NAME` | Không | Header attribution. |
+| `AI_ENABLED` | Không | Mặc định `true`; app chỉ gọi khi có key + model. |
+| `AI_TIMEOUT_SECONDS` / `AI_MAX_TOKENS` | Không | Mặc định `45` / `1500`. |
+| `AI_HISTORY_DAYS` / `AI_HISTORY_LIMIT` | Không | Mặc định `7` / `120`. |
+| `AI_DOC_LIMIT` / `AI_DOC_CHARS` | Không | Mặc định `50` / `8000`. |
+| `AI_MAX_TOOL_ROUNDS` | Không | Mặc định `4`. |
+| `AI_WORKER_INTERVAL_MS` / `AI_WORKER_INITIAL_DELAY_MS` | Không | Mặc định `5000` / `15000`. |
+
+### 10.2 Kiểm tra
+
+```bash
+curl -s https://openrouter.ai/api/v1/models \
+  -H "Authorization: Bearer $OPENROUTER_API_KEY" | head
+```
+
+- Chọn model có `tools` trong `supported_parameters`
+  (<https://openrouter.ai/models?supported_parameters=tools>).
+- Thiếu key/model: chat AI trả tin “chưa được cấu hình”; nút việc con trả 503.
+- Lỗi 401/402/429: kiểm tra key, credit, rate limit; worker retry tối đa 2 lần rồi trả lỗi thân thiện.
+- Dữ liệu gửi OpenRouter: chat 7 ngày, task, metadata tài liệu, nội dung tài liệu khi được hỏi,
+  project prompt. Chỉ thành viên dự án trigger được.

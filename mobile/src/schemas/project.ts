@@ -7,6 +7,7 @@ export const projectSchema = z.object({
     .min(1, 'Tên dự án không được để trống')
     .max(100, 'Tên dự án tối đa 100 ký tự'),
   description: z.string().max(1000, 'Mô tả tối đa 1000 ký tự').optional(),
+  aiPrompt: z.string().max(4000, 'Prompt AI tối đa 4000 ký tự').optional(),
 });
 
 /** Schema tham gia dự án — mã mời 12 ký tự [A-Z0-9]. */

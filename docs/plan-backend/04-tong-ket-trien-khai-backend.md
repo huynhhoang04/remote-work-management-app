@@ -408,3 +408,18 @@ npx -y @usebruno/cli run --env-file ../../environments/render.yml
 
 Deploy: push `main` → GitHub Actions test + Docker build → Render deploy hook → Flyway tự chạy
 `V3`–`V6` trên Neon. Xem `docs/plan-deploy/01-ci-cd-phase-1.md` và `02-dich-vu-ngoai.md`.
+
+---
+
+## 10. Bổ sung phase 3 — trợ lý AI (V18)
+
+Module mới `com.example.remoteapp.ai`; chat publish `AiChatRequestedEvent`, job bền vững trong
+`ai_chat_jobs`, worker gọi OpenRouter bằng `RestClient` (Chat Completions + tool calling).
+
+- Chat nhóm: `@TroLyAI`; message kind `AI` + `messages.ai` JSONB; reply vào tin hỏi.
+- Tool: `search_chat_messages`, `get_chat_document`, `create_chat_reminder`.
+- Harness: system prompt cố định + `projects.ai_prompt`; task + metadata tài liệu + chat 7 ngày.
+- Sinh việc con: `POST /api/v1/tasks/{id}/ai-subtasks` (3–8 việc, bỏ trùng).
+- Env: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (bắt buộc); xem `docs/plan-cai-to/06-ai-tro-ly.md`.
+- Test: `AiHarnessTest`, `AiSubtaskServiceTest`, `ChatServiceTest` AI mention,
+  `MigrationUpgradeTest` 12 migration; mobile 87 test.

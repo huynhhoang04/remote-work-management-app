@@ -96,6 +96,7 @@ public class ProjectService {
         project.setOwnerId(actorId);
         project.setAvatarKey(com.example.remoteapp.common.AvatarPools.randomProjectAvatar());
         project.setCoverKey(com.example.remoteapp.common.AvatarPools.randomProjectCover());
+        project.setAiPrompt(normalizePrompt(request.aiPrompt()));
         projectRepository.save(project);
 
         ProjectMember owner = new ProjectMember();
@@ -161,9 +162,20 @@ public class ProjectService {
             project.setCoverKey(request.coverKey());
             project.setCoverUrl(null);
         }
+        if (request.aiPrompt() != null) {
+            project.setAiPrompt(normalizePrompt(request.aiPrompt()));
+        }
         projectRepository.save(project);
         auditService.record(actorId, projectId, AuditAction.PROJECT_UPDATED, ENTITY_TYPE, projectId, null);
         return ProjectResponse.from(project, member.getRole().name());
+    }
+
+    private String normalizePrompt(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

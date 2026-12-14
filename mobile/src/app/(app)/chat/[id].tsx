@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, Linking, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Linking, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, Dialog, Icon, IconButton, Portal, Surface, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
 import { chatApi } from '@/api/chat';
@@ -25,7 +25,7 @@ import { pickDocument, pickImage } from '@/utils/pickers';
 const ALL_EMOJI: { char: string; name: string }[] = require('emoji.json');
 const REACTIONS = [['thumbsup', '👍'], ['heart', '❤️'], ['laugh', '😂'], ['tada', '🎉'], ['eyes', '👀'], ['check', '✅']] as const;
 
-type MentionKind = 'everyone' | 'user' | 'task';
+type MentionKind = 'everyone' | 'user' | 'task' | 'ai';
 interface MentionOption {
   key: string;
   kind: MentionKind;
@@ -68,6 +68,8 @@ export default function ChatRoomScreen() {
   const [emoji, setEmoji] = useState(false);
   const [attachmentMenu, setAttachmentMenu] = useState(false);
   const [connected, setConnected] = useState(realtime.isConnected);
+  const [aiPending, setAiPending] = useState(false);
+  const aiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [incoming, setIncoming] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -95,6 +97,9 @@ export default function ChatRoomScreen() {
     if (!query || fold(STR.chat.mentionEveryone).includes(query) || 'everyone'.includes(query)) {
       options.push({ key: 'everyone', kind: 'everyone', label: STR.chat.mentionEveryone, insert: '@everyone ', description: STR.chat.mentionEveryoneHint, icon: 'account-group', color: MENTION_COLORS.everyone });
     }
+    if (!query || fold(STR.chat.mentionAi).includes(query) || 'ai'.includes(query) || 'trolyai'.includes(query)) {
+      options.push({ key: 'ai', kind: 'ai', label: STR.chat.mentionAi, insert: '@TroLyAI ', description: STR.chat.mentionAiHint, icon: 'sparkles-outline', color: MENTION_COLORS.ai });
+    }
     (members.data ?? [])
       .filter((member) => member.userId !== user?.id)
       .filter((member) => !query || fold(member.fullName).includes(query))
@@ -116,6 +121,7 @@ export default function ChatRoomScreen() {
 
   useEffect(() => { chronological.forEach((message) => seenMessages.current.add(message.id)); }, [chronological]);
   useEffect(() => { seenMessages.current.clear(); lastMarked.current = null; }, [id]);
+  useEffect(() => () => { if (aiTimer.current) clearTimeout(aiTimer.current); }, []);
 
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -140,6 +146,10 @@ export default function ChatRoomScreen() {
       const alreadySeen = seenMessages.current.has(payload.id);
       seenMessages.current.add(payload.id);
       upsertMessageToCache(cache, payload, id);
+      if (payload.kind === 'AI') {
+        setAiPending(false);
+        if (aiTimer.current) clearTimeout(aiTimer.current);
+      }
       if (!alreadySeen && !isReading.current && payload.senderId !== user?.id) setIncoming((count) => count + 1);
       void cache.invalidateQueries({ queryKey: ['conversations'] });
     });
@@ -214,17 +224,25 @@ export default function ChatRoomScreen() {
       .map((mention) => mention.id)
       .filter((id): id is string => Boolean(id));
     const mentionEveryone = usedMentions.some((mention) => mention.kind === 'everyone');
-    const fingerprint = JSON.stringify({ content, attachmentIds: files.map((file) => file.id), replyToId: reply?.id, mentionUserIds, mentionTaskIds, mentionEveryone });
+    const mentionAi = usedMentions.some((mention) => mention.kind === 'ai');
+    const fingerprint = JSON.stringify({ content, attachmentIds: files.map((file) => file.id), replyToId: reply?.id, mentionUserIds, mentionTaskIds, mentionEveryone, mentionAi });
     if (receipt.current?.fingerprint !== fingerprint) receipt.current = { fingerprint, id: createClientMessageId() };
     const clientMessageId = receipt.current.id;
     const optimistic: MessageDto = { id: `local-${clientMessageId}`, conversationId: id, senderId: user.id, senderName: user.fullName, senderAvatarUrl: user.avatarUrl, senderAvatarKey: user.avatarKey, content, replyToId: reply?.id, clientMessageId, createdAt: new Date().toISOString(), attachments: files };
     upsertMessageToCache(cache, optimistic, id);
     try {
-      await send.mutateAsync({ content, replyToId: reply?.id, clientMessageId, attachmentIds: files.map((file) => file.id), mentionUserIds, mentionTaskIds, mentionEveryone });
+      await send.mutateAsync({ content, replyToId: reply?.id, clientMessageId, attachmentIds: files.map((file) => file.id), mentionUserIds, mentionTaskIds, mentionEveryone, mentionAi });
+      if (mentionAi) {
+        setAiPending(true);
+        if (aiTimer.current) clearTimeout(aiTimer.current);
+        aiTimer.current = setTimeout(() => setAiPending(false), 90000);
+      }
       setText(''); setFiles([]); setReply(null); setMentions([]); setActiveMention(null); receipt.current = null;
       list.current?.scrollToOffset({ offset: 0, animated: true }); setAtBottom(true); setIncoming(0);
     } catch (error) {
       removeMessageFromCache(cache, id, optimistic.id);
+      setAiPending(false);
+      if (aiTimer.current) clearTimeout(aiTimer.current);
       show(normalizeError(error).message);
       void cache.invalidateQueries({ queryKey: ['conversation', id] });
     }
@@ -249,6 +267,7 @@ export default function ChatRoomScreen() {
       {reply ? <View style={styles.inline}><Text style={styles.flex} numberOfLines={2}>{STR.chat.replyingTo} {reply.senderName}: {reply.content}</Text><IconButton icon="close" accessibilityLabel={STR.chat.cancelReply} onPress={() => setReply(null)} /></View> : null}
       {files.length ? <ScrollView horizontal contentContainerStyle={styles.drafts}>{files.map((file) => <Chip key={file.id} onClose={() => removeUpload.mutate(file)} disabled={send.isPending || removeUpload.isPending}>{file.name}</Chip>)}</ScrollView> : null}
       {upload.isPending ? <Text style={styles.banner}>{STR.chat.uploading}</Text> : null}
+      {aiPending ? <View style={styles.aiPending}><ActivityIndicator size="small" color={theme.colors.primary} /><Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>{STR.chat.aiThinking}</Text></View> : null}
       {canMention && activeMention ? (
         <Surface elevation={3} style={[styles.mentionPanel, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.mentionScroll}>
@@ -292,6 +311,7 @@ export default function ChatRoomScreen() {
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, list: { padding: spacing.md }, banner: { padding: spacing.md, textAlign: 'center' },
+  aiPending: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   emojiDialog: { borderRadius: radius.md, overflow: 'hidden' },
   emojiGrid: { height: 320, width: '100%' }, emojiRow: { width: '100%' }, emojiCell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md }, drafts: { gap: spacing.sm, padding: spacing.sm },

@@ -46,6 +46,15 @@ services:
         sync: false
       - key: APP_TIMEZONE
         value: "Asia/Ho_Chi_Minh"
+      # Trợ lý AI (OpenRouter) — key/model set trên Render dashboard.
+      - key: AI_ENABLED
+        value: "true"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: "https://openrouter.ai/api/v1"
       # Lịch bot chạy trong cùng Spring Boot; free plan chỉ xử lý khi process thức.
       - key: CHAT_REMINDER_ENABLED
         value: "true"

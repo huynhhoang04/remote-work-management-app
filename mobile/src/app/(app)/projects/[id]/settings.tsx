@@ -48,12 +48,12 @@ export default function ProjectSettingsScreen() {
 
   const form = useForm<ProjectForm>({
     resolver: zodResolver(projectSchema),
-    defaultValues: { name: '', description: '' },
+    defaultValues: { name: '', description: '', aiPrompt: '' },
   });
 
   useEffect(() => {
     if (project.data) {
-      form.reset({ name: project.data.name, description: project.data.description ?? '' });
+      form.reset({ name: project.data.name, description: project.data.description ?? '', aiPrompt: project.data.aiPrompt ?? '' });
       setCoverKey(project.data.coverKey ?? 'cover-1');
       setCoverDirty(false);
     }
@@ -131,6 +131,7 @@ export default function ProjectSettingsScreen() {
       await updateProject.mutateAsync({
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
+        aiPrompt: values.aiPrompt?.trim() ?? '',
         coverKey: coverDirty ? coverKey : undefined,
       });
       show(STR.common.saved);

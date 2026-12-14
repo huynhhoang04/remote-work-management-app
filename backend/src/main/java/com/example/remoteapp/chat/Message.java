@@ -55,6 +55,13 @@ public class Message extends BaseEntity {
     @Column(name = "mentions", columnDefinition = "jsonb")
     private com.example.remoteapp.chat.dto.ChatMentionPayload mentions;
 
+    @Column(name = "ai_job_id")
+    private UUID aiJobId;
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "ai", columnDefinition = "jsonb")
+    private com.example.remoteapp.chat.dto.AiChatPayload ai;
+
     /** Soft delete. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
