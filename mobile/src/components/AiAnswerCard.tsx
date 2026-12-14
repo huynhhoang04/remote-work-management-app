@@ -11,6 +11,21 @@ interface Props {
   onUrl?: (url: string) => void;
 }
 
+const CELL_LABELS: Record<string, string> = {
+  TODO: 'Cần làm',
+  DOING: 'Đang làm',
+  REVIEW: 'Chờ nghiệm thu',
+  DONE: 'Đã nghiệm thu',
+  LOW: 'Thấp',
+  MEDIUM: 'Trung bình',
+  HIGH: 'Cao',
+  URGENT: 'Khẩn cấp',
+};
+
+function displayCell(value: string): string {
+  return CELL_LABELS[value.trim()] ?? value;
+}
+
 /** Card trả lời của trợ lý AI: text + bảng tiến độ + link tài liệu. */
 export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
   const theme = useTheme();
@@ -84,7 +99,7 @@ export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
                       <View key={`cell-${rowIndex}-${columnIndex}`} style={[styles.cell, {
                         borderTopColor: theme.colors.outlineVariant,
                       }]}>
-                        <Text variant="bodySmall">{row[columnIndex] ?? ''}</Text>
+                        <Text variant="bodySmall">{displayCell(row[columnIndex] ?? '')}</Text>
                       </View>
                     ))}
                   </View>

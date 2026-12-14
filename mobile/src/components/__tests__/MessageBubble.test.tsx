@@ -76,6 +76,7 @@ describe('MessageBubble', () => {
     expect(screen.getByText('Có 2 việc đang làm')).toBeTruthy();
     expect(screen.getByText('Tiến độ')).toBeTruthy();
     expect(screen.getByText('A')).toBeTruthy();
+    expect(screen.getByText('Cần làm')).toBeTruthy();
     await fireEvent.press(screen.getByText('Tài liệu thiết kế.pdf'));
     expect(onFile).toHaveBeenCalledWith(expect.objectContaining({
       id: 'f1',
