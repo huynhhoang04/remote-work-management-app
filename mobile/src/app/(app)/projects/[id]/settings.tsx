@@ -68,7 +68,7 @@ export default function ProjectSettingsScreen() {
     };
   }
 
-  async function pickProjectImage(aspect: [number, number], fallbackName: string): Promise<UploadableFile | null> {
+  async function pickProjectImage(crop: boolean, fallbackName: string, aspect?: [number, number]): Promise<UploadableFile | null> {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       show(STR.projectsExtra.imagePickFailed);
@@ -76,8 +76,8 @@ export default function ProjectSettingsScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect,
+      allowsEditing: crop,
+      ...(crop && aspect ? { aspect } : {}),
       quality: 0.8,
     });
     const asset = result.canceled ? undefined : result.assets[0];
@@ -85,7 +85,7 @@ export default function ProjectSettingsScreen() {
   }
 
   async function onPickAvatar() {
-    const file = await pickProjectImage([1, 1], 'project-avatar.jpg');
+    const file = await pickProjectImage(true, 'project-avatar.jpg', [1, 1]);
     if (!file) return;
     try {
       await uploadAvatar.mutateAsync(file);
@@ -96,7 +96,7 @@ export default function ProjectSettingsScreen() {
   }
 
   async function onPickCover() {
-    const file = await pickProjectImage([16, 7], 'project-cover.jpg');
+    const file = await pickProjectImage(false, 'project-cover.jpg');
     if (!file) return;
     try {
       await uploadCover.mutateAsync(file);
