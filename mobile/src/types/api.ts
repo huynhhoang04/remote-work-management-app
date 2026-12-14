@@ -33,6 +33,7 @@ export interface ProjectDto {
 export interface BoardDto {
   id: string;
   projectId: string;
+  projectName?: string | null;
   name: string;
   defaultBoard: boolean;
   position: number;
@@ -178,6 +179,21 @@ export interface ScheduleEventDto {
   endTime: string;
   taskId?: string | null;
   createdAt: string;
+}
+
+export interface PersonalCalendarItemDto {
+  id: string;
+  type: 'PERSONAL_EVENT' | 'TASK';
+  title: string;
+  description?: string | null;
+  startTime: string;
+  endTime: string;
+  taskId?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
+  boardId?: string | null;
+  boardName?: string | null;
+  blocksAssignment: boolean;
 }
 
 export interface ScheduleEventPayload {

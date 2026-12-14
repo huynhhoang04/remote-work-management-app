@@ -351,3 +351,10 @@ Rail bo tròn được hiển thị sẵn trên các trang, kết thúc trước
 Lịch deadline có bộ lọc dự án, card hiển thị tên bảng và nhận `boardId/boardName` từ API. Lịch cá nhân đánh dấu cả hai sự kiện khi khoảng thời gian giao nhau, hiển thị thời điểm kiểm tra lịch bận và cho Tiếp tục giao việc khi refetch availability lỗi. Nhãn Ngày/Giờ chuyển vào constants.
 
 Màn Lịch thông báo hiển thị thêm số lần đã hủy, lịch sử hiển thị lý do lỗi giao. Mobile đã qua TypeScript và **80/80 test**, 20 suite.
+
+
+### Mô hình lịch cá nhân trong luồng giao việc (14/12/2026)
+
+Màn Lịch cá nhân dùng một nguồn tổng hợp gồm sự kiện tự đặt và task chưa hoàn thành đang được giao. Mục `TASK` hiển thị tên dự án/bảng và mở thẳng chi tiết công việc. Lịch deadline vẫn là màn riêng chỉ hiển thị các deadline của task được giao.
+
+Picker thành viên khi tạo hoặc chuyển task đọc availability từ cùng lịch tổng hợp. Người có sự kiện hoặc task khác giao nhau được gắn nhãn `Có lịch bận`, vẫn chọn và lưu được. Backend không dùng task của assignee khác cho người đang kiểm tra và không trả tiêu đề/nội dung task qua DTO free/busy.

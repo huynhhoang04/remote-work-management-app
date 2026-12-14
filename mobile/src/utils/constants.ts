@@ -262,6 +262,7 @@ export const STR = {
     checkedAt: 'Kiểm tra lúc',
     conflict: 'Trùng thời gian với sự kiện khác',
     linkedTask: 'Có liên kết công việc',
+    assignedTask: 'Việc được giao',
     continueAssign: 'Tiếp tục giao việc',
     canAssign: 'Bạn vẫn có thể giao việc khi thành viên có lịch bận.',
     monthTitle: 'Lịch tháng',

@@ -2,14 +2,14 @@ import dayjs from 'dayjs';
 import { router, Stack } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { FAB, Icon, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Chip, FAB, Icon, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeError } from '@/api/errors';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { StateView } from '@/components/StateView';
 import { useScheduleEvents } from '@/features/schedule/hooks';
 import { colors, radius, spacing } from '@/theme/tokens';
-import type { ScheduleEventDto } from '@/types/api';
+import type { PersonalCalendarItemDto } from '@/types/api';
 import { STR } from '@/utils/constants';
 import { conflictingEventIds } from '@/utils/calendar';
 import { formatDayLabel, formatTime } from '@/utils/format';
@@ -40,7 +40,7 @@ export default function ScheduleScreen() {
   );
 
   const eventsByDay = useMemo(() => {
-    const map = new Map<string, ScheduleEventDto[]>();
+    const map = new Map<string, PersonalCalendarItemDto[]>();
     events.data?.forEach((event) => {
       days.forEach((day) => {
         if (day.startOf('day').isBefore(dayjs(event.endTime)) && day.add(1, 'day').startOf('day').isAfter(dayjs(event.startTime))) {
@@ -114,7 +114,7 @@ export default function ScheduleScreen() {
             </View>
           ) : (
             dayEvents.map((event) => (
-              <TouchableRipple key={event.id} onPress={() => router.push(`/schedule/${event.id}`)} borderless style={styles.eventTouch}>
+              <TouchableRipple key={`${event.type}-${event.id}`} onPress={() => router.push(event.type === 'TASK' ? `/tasks/${event.taskId}` : `/schedule/${event.id}`)} borderless style={styles.eventTouch}>
                 <View style={[styles.eventRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
                   <View style={[styles.eventTime, { backgroundColor: `${theme.colors.primary}12` }]}>
                     <Text variant="labelMedium" style={{ color: theme.colors.primary, fontWeight: '700' }}>
@@ -133,7 +133,14 @@ export default function ScheduleScreen() {
                         {event.description}
                       </Text>
                     ) : null}
-                    {event.taskId ? (
+                    {event.type === 'TASK' ? (
+                      <View style={styles.taskMeta}>
+                        <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
+                          {event.projectName}{event.boardName ? ` · ${event.boardName}` : ''}
+                        </Text>
+                        <Chip compact icon="briefcase-outline" style={styles.taskChip}>{STR.schedule.assignedTask}</Chip>
+                      </View>
+                    ) : event.taskId ? (
                       <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
                         {STR.schedule.linkedTask}
                       </Text>
@@ -196,5 +203,7 @@ const styles = StyleSheet.create({
   },
   eventTime: { alignItems: 'center', borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   eventBody: { flex: 1, gap: 2 },
+  taskMeta: { gap: spacing.xs, alignItems: 'flex-start' },
+  taskChip: { alignSelf: 'flex-start' },
   fab: { position: 'absolute', right: spacing.lg, bottom: spacing.xl },
 });

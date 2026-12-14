@@ -1,4 +1,4 @@
-import type { AvailabilityDto, ScheduleEventDto, ScheduleEventPayload } from '../types/api';
+import type { AvailabilityDto, PersonalCalendarItemDto, ScheduleEventDto, ScheduleEventPayload } from '../types/api';
 import { api } from './client';
 
 /** API lịch cá nhân — docs/plan-backend/02-danh-sach-api.md §6. */
@@ -9,9 +9,9 @@ export const scheduleApi = {
   availability(projectId: string, userIds: string[], from: string, to: string): Promise<AvailabilityDto> {
     return api.post<AvailabilityDto>(`/projects/${projectId}/availability`, { userIds, from, to }, { timeout: 10000 }).then((response) => response.data);
   },
-  list(from: string, to: string): Promise<ScheduleEventDto[]> {
+  list(from: string, to: string): Promise<PersonalCalendarItemDto[]> {
     return api
-      .get<ScheduleEventDto[]>('/schedule/events', { params: { from, to } })
+      .get<PersonalCalendarItemDto[]>('/schedule/events', { params: { from, to } })
       .then((response) => response.data);
   },
 
