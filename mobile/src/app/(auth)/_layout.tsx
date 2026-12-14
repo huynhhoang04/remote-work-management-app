@@ -15,5 +15,5 @@ export default function AuthLayout() {
     return <Redirect href={pendingInviteCode ? `/projects/join?code=${pendingInviteCode}` : '/today'} />;
   }
 
-  return <Stack screenOptions={{ headerShown: false, statusBarStyle: theme.dark ? 'light' : 'dark' }} />;
+  return <Stack screenOptions={{ headerShown: false, animation: 'fade', statusBarStyle: theme.dark ? 'light' : 'dark' }} />;
 }

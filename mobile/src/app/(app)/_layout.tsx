@@ -33,6 +33,7 @@ function ApplicationStack() {
   return (
     <Stack
       screenOptions={{
+        animation: 'fade',
         statusBarStyle: theme.dark ? 'light' : 'dark',
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.onSurface,

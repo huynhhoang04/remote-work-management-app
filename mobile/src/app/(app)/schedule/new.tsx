@@ -28,7 +28,7 @@ export default function NewScheduleEventScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <Stack.Screen options={{ presentation: 'modal', title: STR.schedule.createTitle }} />
+      <Stack.Screen options={{ presentation: 'modal', animation: 'slide_from_bottom', title: STR.schedule.createTitle }} />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <ScheduleEventForm submitting={createEvent.isPending} onSubmit={onSubmit} />
       </ScrollView>

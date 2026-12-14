@@ -57,7 +57,7 @@ export default function EditScheduleEventScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <Stack.Screen options={{ presentation: 'modal', title: STR.schedule.editTitle }} />
+      <Stack.Screen options={{ presentation: 'modal', animation: 'slide_from_bottom', title: STR.schedule.editTitle }} />
       {event.isPending ? (
         <SkeletonList count={2} />
       ) : event.isError || !event.data ? (
