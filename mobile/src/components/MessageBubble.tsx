@@ -32,7 +32,6 @@ function escapeRegExp(value: string): string {
 export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, onReaction, onFile, onUrl, onAuthor, onTask }: Props) {
   const theme = useTheme();
   const hasTasks = Boolean(message.mentions?.tasks?.length);
-  const hasAi = Boolean(message.ai);
 
   function renderContent() {
     const mentions = message.mentions;
@@ -54,6 +53,14 @@ export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, o
     })}</Text>;
   }
 
+  const BubbleWrapper = (message.ai ? View : TouchableRipple) as React.ComponentType<any>;
+  const bubbleProps = message.ai
+    ? { style: [styles.bubble, styles.botBubble] }
+    : {
+        onLongPress: () => onLongPress?.(message),
+        style: [styles.bubble, message.botEvent || hasTasks ? styles.botBubble : null],
+      };
+
   return <View style={styles.row}>
     <TouchableRipple disabled={!message.senderId || !onAuthor} onPress={() => { if (message.senderId) onAuthor?.(message.senderId); }} accessibilityLabel={message.senderName}>
     {message.kind === 'BOT_EVENT' ? <Avatar.Icon size={36} icon="calendar-clock-outline" />
@@ -62,7 +69,7 @@ export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, o
     </TouchableRipple>
     <View style={styles.body}>
       <View style={styles.meta}><Text variant="labelLarge" style={styles.sender}>{message.senderName || STR.chat.botName}</Text>{message.kind === 'BOT_EVENT' ? <View style={[styles.botBadge, { backgroundColor: theme.colors.primary }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: theme.colors.onPrimary }]}>{STR.bot.system}</Text></View> : message.kind === 'AI' ? <View style={[styles.botBadge, { backgroundColor: MENTION_COLORS.ai }]}><Text variant="labelSmall" style={[styles.botBadgeText, { color: '#FFFFFF' }]}>{STR.bot.ai}</Text></View> : null}<Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{formatRelative(message.createdAt)}</Text></View>
-      <TouchableRipple onLongPress={() => onLongPress?.(message)} style={[styles.bubble, message.botEvent || hasTasks || hasAi ? styles.botBubble : null]}>
+      <BubbleWrapper {...bubbleProps}>
         <View>
           {replyTo ? <View style={[styles.reply, { borderLeftColor: theme.colors.primary }]}><Text variant="labelSmall" style={{ color: theme.colors.primary }}>{replyTo.senderName || STR.chat.botName}</Text><Text numberOfLines={2} variant="bodySmall">{replyTo.content}</Text></View> : null}
           {message.ai ? <AiAnswerCard ai={message.ai} onFile={onFile} onUrl={onUrl} /> : message.botEvent ? <View style={[styles.botCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
@@ -106,7 +113,7 @@ export function MessageBubble({ message, isMine, isRead, replyTo, onLongPress, o
             ))}
           </View> : null}
         </View>
-      </TouchableRipple>
+      </BubbleWrapper>
           {message.attachments?.map((file) => <TouchableRipple key={file.id} onLongPress={() => onLongPress?.(message)} style={[styles.attachment, { backgroundColor: theme.colors.surfaceVariant }]}><View>
             {file.mimeType.startsWith('image/') ? <TouchableRipple accessibilityLabel={file.name} onPress={() => onFile?.(file)}><Image source={authImageSource(file.url)} style={styles.image} resizeMode="cover" /></TouchableRipple> : null}
             <Button icon="download" onPress={() => onFile?.(file)} contentStyle={styles.file} labelStyle={styles.fileLabel}>{file.name}</Button>

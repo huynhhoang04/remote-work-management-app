@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Icon, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { radius, spacing } from '@/theme/tokens';
 import type { AiChatDto, AiChatLinkDto, FileDto } from '@/types/api';
 import { STR } from '@/utils/constants';
@@ -30,6 +30,8 @@ function displayCell(value: string): string {
 export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
   const theme = useTheme();
   const failed = ai.status === 'FAILED';
+  const tableScroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const [tableX, setTableX] = useState(0);
 
   function openLink(link: AiChatLinkDto) {
     if (link.fileId) {
@@ -77,10 +79,13 @@ export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
           <View style={styles.tableWrap}>
             {ai.table.title ? <Text variant="labelLarge" style={styles.tableTitle}>{ai.table.title}</Text> : null}
             <ScrollView
+              ref={tableScroll}
               horizontal
               nestedScrollEnabled
               directionalLockEnabled
               showsHorizontalScrollIndicator
+              onScroll={(event) => setTableX(event.nativeEvent.contentOffset.x)}
+              scrollEventThrottle={16}
               contentContainerStyle={styles.tableScrollContent}
             >
               <View style={[styles.table, { borderColor: theme.colors.outlineVariant }]}>
@@ -107,9 +112,29 @@ export function AiAnswerCard({ ai, onFile, onUrl }: Props) {
               </View>
             </ScrollView>
             {ai.table.columns.length > 3 ? (
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {STR.chat.aiTableHint}
-              </Text>
+              <View style={styles.tableControls}>
+                <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {STR.chat.aiTableHint}
+                </Text>
+                <View style={styles.tableArrows}>
+                  <IconButton
+                    icon="chevron-left"
+                    size={18}
+                    accessibilityLabel={STR.chat.aiTableLeft}
+                    onPress={() => tableScroll.current?.scrollTo({
+                      x: Math.max(0, tableX - 220), animated: true,
+                    })}
+                  />
+                  <IconButton
+                    icon="chevron-right"
+                    size={18}
+                    accessibilityLabel={STR.chat.aiTableRight}
+                    onPress={() => tableScroll.current?.scrollTo({
+                      x: tableX + 220, animated: true,
+                    })}
+                  />
+                </View>
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -147,6 +172,8 @@ const styles = StyleSheet.create({
   tableWrap: { gap: spacing.xs },
   tableTitle: { fontWeight: '700' },
   tableScrollContent: { paddingRight: spacing.sm },
+  tableControls: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  tableArrows: { flexDirection: 'row' },
   table: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
   tableRow: { flexDirection: 'row' },
   cell: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 34, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, width: 140 },
