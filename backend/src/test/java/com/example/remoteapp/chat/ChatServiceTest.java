@@ -60,6 +60,7 @@ class ChatServiceTest {
     @Mock private com.example.remoteapp.file.FileService fileService;
     @Mock private ReactionStore reactions;
     @Mock private org.springframework.context.ApplicationEventPublisher events;
+    @Mock private com.example.remoteapp.task.TaskService taskService;
 
     private ChatService chatService;
     private UUID actorId;
@@ -69,7 +70,7 @@ class ChatServiceTest {
     void setUp() {
         chatService = new ChatService(conversationRepository, memberRepository, messageRepository,
                 projectService, permissionService, userService, notificationService,
-                messagingTemplate, auditService, fileService, reactions, events);
+                messagingTemplate, auditService, fileService, reactions, events, taskService);
         actorId = UUID.randomUUID();
         otherId = UUID.randomUUID();
     }
@@ -204,6 +205,36 @@ class ChatServiceTest {
                 anyString(), eq("CONVERSATION"), eq(conversationId), isNull());
         verify(notificationService, never()).notify(eq(actorId), any(), any(), any(), any(), any(),
                 any());
+    }
+
+    /** @reference docs/plan-backend/02-danh-sach-api.md §8 */
+    @Test
+    void send_mentionNotifiesTargetWithMentionTypeOnly() {
+        UUID conversationId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        Conversation conversation = conversation(ConversationType.GROUP, conversationId, projectId);
+        when(conversationRepository.findByIdAndDeletedAtIsNull(conversationId)).thenReturn(Optional.of(conversation));
+        when(permissionService.requireRole(projectId, actorId, ProjectRole.MEMBER))
+                .thenReturn(new ProjectMember());
+        when(projectService.listMembers(projectId, actorId)).thenReturn(List.of(
+                new ProjectMemberResponse(actorId, "Actor", "a@example.com", null, "OWNER",
+                        Instant.now()),
+                new ProjectMemberResponse(otherId, "Other", "o@example.com", null, "MEMBER",
+                        Instant.now())));
+        when(messageRepository.saveAndFlush(any(Message.class))).thenAnswer(invocation -> {
+            Message saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(userService.namesByIds(Set.of(actorId))).thenReturn(Map.of(actorId, "Actor"));
+
+        chatService.send(conversationId, actorId, new SendMessageRequest("@Other chào bạn", null,
+                UUID.randomUUID(), List.of(), List.of(otherId), List.of(), false));
+
+        verify(notificationService).notify(eq(otherId), eq(NotificationType.MENTION),
+                anyString(), anyString(), eq("CONVERSATION"), eq(conversationId), isNull());
+        verify(notificationService, never()).notify(eq(otherId), eq(NotificationType.MESSAGE),
+                anyString(), anyString(), eq("CONVERSATION"), eq(conversationId), isNull());
     }
 
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */

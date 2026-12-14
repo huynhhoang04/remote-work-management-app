@@ -9,6 +9,10 @@ import java.util.UUID;
  * @param content         nội dung (1–4000)
  * @param replyToId       tin được trả lời (tuỳ chọn)
  * @param clientMessageId id client sinh để chống trùng khi retry
+ * @param attachmentIds   tệp đính kèm
+ * @param mentionUserIds  thành viên được nhắc
+ * @param mentionTaskIds  công việc được nhắc
+ * @param mentionEveryone nhắc mọi người trong kênh
  * @reference docs/plan-backend/02-danh-sach-api.md §8
  */
 public record SendMessageRequest(
@@ -17,14 +21,29 @@ public record SendMessageRequest(
 
         UUID replyToId,
         UUID clientMessageId,
-        @Size(max = 10) java.util.List<UUID> attachmentIds) {
+        @Size(max = 10) java.util.List<UUID> attachmentIds,
+        @Size(max = 20, message = "Tối đa 20 người được nhắc") java.util.List<UUID> mentionUserIds,
+        @Size(max = 20, message = "Tối đa 20 công việc được nhắc") java.util.List<UUID> mentionTaskIds,
+        Boolean mentionEveryone) {
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     public SendMessageRequest {
         content = content == null ? "" : content.trim();
         attachmentIds = attachmentIds == null ? java.util.List.of() : attachmentIds;
+        mentionUserIds = mentionUserIds == null ? java.util.List.of() : mentionUserIds;
+        mentionTaskIds = mentionTaskIds == null ? java.util.List.of() : mentionTaskIds;
+        mentionEveryone = Boolean.TRUE.equals(mentionEveryone);
     }
+
     /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
     public SendMessageRequest(String content, UUID replyToId, UUID clientMessageId) {
-        this(content, replyToId, clientMessageId, java.util.List.of());
+        this(content, replyToId, clientMessageId, java.util.List.of(), java.util.List.of(),
+                java.util.List.of(), false);
+    }
+
+    /** @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2 */
+    public SendMessageRequest(String content, UUID replyToId, UUID clientMessageId,
+                              java.util.List<UUID> attachmentIds) {
+        this(content, replyToId, clientMessageId, attachmentIds, java.util.List.of(),
+                java.util.List.of(), false);
     }
 }

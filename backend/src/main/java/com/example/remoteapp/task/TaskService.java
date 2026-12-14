@@ -182,6 +182,24 @@ public class TaskService {
     }
 
     /**
+     * Thông tin tối thiểu để nhắc công việc trong chat.
+     *
+     * @param taskId  id task
+     * @param actorId người yêu cầu
+     * @return dự án, tiêu đề, người tạo và assignee
+     * @throws AppException TASK_NOT_FOUND / PROJECT_FORBIDDEN
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
+     */
+    @Transactional(readOnly = true)
+    public MentionTarget mentionTarget(UUID taskId, UUID actorId) {
+        Task task = findTask(taskId);
+        permissionService.requireMember(task.getProjectId(), actorId);
+        List<UUID> assigneeIds = taskAssigneeRepository.findByTaskId(taskId).stream()
+                .map(TaskAssignee::getUserId).toList();
+        return new MentionTarget(task.getProjectId(), task.getTitle(), task.getCreatedBy(), assigneeIds);
+    }
+
+    /**
      * Lấy task và yêu cầu quyền ghi (MEMBER trở lên).
      *
      * @param taskId  id task
@@ -967,6 +985,17 @@ public class TaskService {
      * @reference docs/plan-backend/02-danh-sach-api.md §5
      */
     private record EffectiveWindow(Instant start, Instant end) { }
+
+    /**
+     * Thông tin task dùng cho mention trong chat.
+     *
+     * @param projectId  dự án của task
+     * @param title      tiêu đề
+     * @param createdBy  người tạo
+     * @param assigneeIds người đang được giao
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
+     */
+    public record MentionTarget(UUID projectId, String title, UUID createdBy, List<UUID> assigneeIds) { }
 
     private record ViewData(Map<UUID, List<TaskAssignee>> assignees,
                             Map<UUID, List<Label>> labels,

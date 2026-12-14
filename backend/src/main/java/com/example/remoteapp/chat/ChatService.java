@@ -65,6 +65,7 @@ public class ChatService {
     private final com.example.remoteapp.file.FileService fileService;
     private final ReactionStore reactions;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final com.example.remoteapp.task.TaskService taskService;
 
     /**
      * Khởi tạo service (constructor injection tường minh).
@@ -77,6 +78,7 @@ public class ChatService {
      * @param userService            ghép tên người gửi
      * @param notificationService    thông báo tin nhắn mới
      * @param messagingTemplate      broadcast STOMP
+     * @param taskService            kiểm tra task được nhắc trong chat
      * @reference docs/plan-backend/01-kien-truc-va-stack.md §4.1
      */
     public ChatService(ConversationRepository conversationRepository,
@@ -84,7 +86,8 @@ public class ChatService {
                        MessageRepository messageRepository, ProjectService projectService,
                        ProjectPermissionService permissionService, UserService userService,
                        NotificationService notificationService,
-                       SimpMessagingTemplate messagingTemplate, AuditService auditService, com.example.remoteapp.file.FileService fileService, ReactionStore reactions, org.springframework.context.ApplicationEventPublisher events) {
+                       SimpMessagingTemplate messagingTemplate, AuditService auditService, com.example.remoteapp.file.FileService fileService, ReactionStore reactions, org.springframework.context.ApplicationEventPublisher events,
+                       com.example.remoteapp.task.TaskService taskService) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
@@ -97,6 +100,7 @@ public class ChatService {
         this.fileService = fileService;
         this.reactions = reactions;
         this.events = events;
+        this.taskService = taskService;
     }
 
     /**
@@ -344,6 +348,7 @@ public class ChatService {
                         "Tin nhắn được trả lời không thuộc hội thoại này");
             }
         }
+        Set<UUID> mentioned = resolveMentionRecipients(conversation, actorId, request);
 
         Message message = new Message();
         message.setConversationId(conversationId);
@@ -357,7 +362,8 @@ public class ChatService {
         MessageResponse response = toMessage(message,
                 userService.namesByIds(Set.of(actorId)));
         broadcast(conversationId, response);
-        notifyOthers(conversationId, recipients, actorId, response);
+        notifyOthers(conversationId, recipients, actorId, response, mentioned);
+        notifyMentions(conversationId, response, mentioned);
         return response;
     }
 
@@ -481,25 +487,90 @@ public class ChatService {
     }
 
     /**
-     * Gửi thông báo tin nhắn mới cho các thành viên khác.
+     * Thông báo tin nhắn mới cho người không được nhắc trực tiếp.
      *
      * @param conversationId hội thoại
-     * @param recipients     danh sách thành viên
+     * @param recipients     người nhận thông báo
      * @param actorId        người gửi
-     * @param message        tin nhắn
-     * @reference docs/plan-backend/03-chuc-nang-dac-ta-va-implementation.md §F2, §E2
+     * @param message        tin vừa gửi
+     * @param mentioned      người đã nhận notification mention
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
      */
     private void notifyOthers(UUID conversationId, List<UUID> recipients, UUID actorId,
-                              MessageResponse message) {
+                              MessageResponse message, Set<UUID> mentioned) {
         String title = (message.senderName().isBlank() ? "Tin nhắn mới" : message.senderName())
                 + " đã gửi tin nhắn";
         String body = preview(message.content());
         for (UUID userId : recipients) {
-            if (!userId.equals(actorId)) {
+            if (!userId.equals(actorId) && !mentioned.contains(userId)) {
                 notificationService.notify(userId, NotificationType.MESSAGE, title, body,
                         REF_TYPE, conversationId, null);
             }
         }
+    }
+
+    /**
+     * Tạo notification mention cho thành viên được nhắc.
+     *
+     * @param conversationId hội thoại
+     * @param message        tin vừa gửi
+     * @param recipients     người được nhắc
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
+     */
+    private void notifyMentions(UUID conversationId, MessageResponse message, Set<UUID> recipients) {
+        if (recipients.isEmpty()) return;
+        String title = (message.senderName().isBlank() ? "Ai đó" : message.senderName())
+                + " đã nhắc đến bạn";
+        String body = preview(message.content());
+        for (UUID userId : recipients) {
+            notificationService.notify(userId, NotificationType.MENTION, title, body,
+                    REF_TYPE, conversationId, null);
+        }
+    }
+
+    /**
+     * Xác định người nhận mention: mọi người, thành viên cụ thể, người tạo/assignee của task.
+     *
+     * @param conversation hội thoại GROUP
+     * @param actorId      người gửi
+     * @param request      payload gửi tin
+     * @return tập người nhận đã loại người gửi
+     * @throws AppException VALIDATION_ERROR nếu nhắc ngoài kênh nhóm hoặc sai thành viên/task
+     * @reference docs/plan-backend/02-danh-sach-api.md §8
+     */
+    private Set<UUID> resolveMentionRecipients(Conversation conversation, UUID actorId,
+                                               SendMessageRequest request) {
+        boolean requested = request.mentionEveryone() || !request.mentionUserIds().isEmpty()
+                || !request.mentionTaskIds().isEmpty();
+        if (!requested) return Set.of();
+        if (conversation.getType() != ConversationType.GROUP) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Chỉ nhắc đến trong kênh nhóm dự án");
+        }
+        UUID projectId = conversation.getProjectId();
+        Set<UUID> members = projectService.listMembers(projectId, actorId).stream()
+                .map(ProjectMemberResponse::userId).collect(Collectors.toSet());
+        Set<UUID> targets = new LinkedHashSet<>();
+        if (request.mentionEveryone()) targets.addAll(members);
+        for (UUID userId : request.mentionUserIds()) {
+            if (userId == null || !members.contains(userId)) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Người được nhắc không thuộc dự án");
+            }
+            targets.add(userId);
+        }
+        for (UUID taskId : request.mentionTaskIds()) {
+            if (taskId == null) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Công việc được nhắc không hợp lệ");
+            }
+            com.example.remoteapp.task.TaskService.MentionTarget task =
+                    taskService.mentionTarget(taskId, actorId);
+            if (!projectId.equals(task.projectId())) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Công việc được nhắc không thuộc dự án");
+            }
+            if (task.createdBy() != null) targets.add(task.createdBy());
+            targets.addAll(task.assigneeIds());
+        }
+        targets.remove(actorId);
+        return targets;
     }
 
     /**

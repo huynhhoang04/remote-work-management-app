@@ -143,11 +143,13 @@ Free/busy gồm sự kiện `blocksAssignment=true` và task đang được giao
 | `GET /conversations` | Bearer | — | hội thoại của mình (GROUP theo dự án + DIRECT), kèm `unreadCount`, tin cuối |
 | `POST /conversations` | Bearer | `{userId}` | conversation DTO DIRECT (idempotent theo cặp user) |
 | `GET /conversations/{id}/messages?before=&beforeId=&size=` | Thành viên | `before` = Instant ISO-8601 | lịch sử tin (phân trang ngược, trả tăng dần) |
-| `POST /conversations/{id}/messages` | Member+ (GROUP) / thành viên (DIRECT) | `{content?, attachmentIds?, replyToId?, clientMessageId?}` | message DTO (fallback khi WS lỗi; idempotent theo `clientMessageId`) |
+| `POST /conversations/{id}/messages` | Member+ (GROUP) / thành viên (DIRECT) | `{content?, attachmentIds?, replyToId?, clientMessageId?, mentionUserIds?, mentionTaskIds?, mentionEveryone?}` | message DTO (fallback khi WS lỗi; idempotent theo `clientMessageId`) |
 | `PATCH /conversations/{id}/read` | Thành viên | `{lastReadMessageId}` | `204` (broadcast read receipt qua WS) |
 
 > GROUP: thành viên = thành viên dự án (kênh tạo lazy lần đầu); VIEWER không gửi được tin.
 > DIRECT: thành viên lưu trong `conversation_members`.
+>
+> Mention (`@`): chỉ dùng trong GROUP. `mentionUserIds` phải là thành viên dự án, `mentionTaskIds` phải thuộc dự án, tối đa 20 mỗi loại; `mentionEveryone=true` nhắc toàn bộ thành viên trừ người gửi. Người được nhắc nhận notification `MENTION` (refType `CONVERSATION`), thành viên còn lại nhận `MESSAGE` như cũ; task mention thông báo cho người tạo + assignee của task. Gửi mention trong DIRECT trả 400 `VALIDATION_ERROR`.
 
 ## 9. Thông báo & thiết bị
 

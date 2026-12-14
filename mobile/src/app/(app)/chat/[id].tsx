@@ -2,16 +2,18 @@ import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, FlatList, Linking, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, Dialog, IconButton, Portal, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Chip, Dialog, Icon, IconButton, Portal, Surface, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
 import { chatApi } from '@/api/chat';
 import { filesApi } from '@/api/files';
+import { tasksApi } from '@/api/tasks';
 import { ApiError, normalizeError } from '@/api/errors';
 import { parseStompBody, realtime } from '@/api/ws';
 import { MessageBubble } from '@/components/MessageBubble';
 import { useSnackbar } from '@/components/SnackbarProvider';
 import { StateView } from '@/components/StateView';
 import { removeMessageFromCache, upsertMessageToCache, useConversation, useMarkConversationRead, useMessages, useSendMessage } from '@/features/chat/hooks';
+import { useMembers } from '@/features/projects/hooks';
 import { useSession } from '@/store/session';
 import { radius, spacing } from '@/theme/tokens';
 import type { FileDto, MessageDto, ReactionDto, ReadReceiptDto } from '@/types/api';
@@ -21,6 +23,27 @@ import { pickDocument, pickImage } from '@/utils/pickers';
 
 const ALL_EMOJI: { char: string; name: string }[] = require('emoji.json');
 const REACTIONS = [['thumbsup', '👍'], ['heart', '❤️'], ['laugh', '😂'], ['tada', '🎉'], ['eyes', '👀'], ['check', '✅']] as const;
+
+type MentionKind = 'everyone' | 'user' | 'task';
+interface MentionOption {
+  key: string;
+  kind: MentionKind;
+  id?: string;
+  label: string;
+  insert: string;
+  description: string;
+  icon: string;
+}
+interface ActiveMention {
+  start: number;
+  end: number;
+  query: string;
+}
+
+/** Bỏ dấu tiếng Việt để tìm thành viên/task dễ hơn. */
+function fold(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
 
 /** Chat căn trái, nhận realtime; gửi HTTP có ACK và idempotency chung với STOMP. */
 export default function ChatRoomScreen() {
@@ -35,6 +58,8 @@ export default function ChatRoomScreen() {
   const send = useSendMessage(id);
   const markRead = useMarkConversationRead();
   const [text, setText] = useState('');
+  const [activeMention, setActiveMention] = useState<ActiveMention | null>(null);
+  const [mentions, setMentions] = useState<MentionOption[]>([]);
   const [files, setFiles] = useState<FileDto[]>([]);
   const [reply, setReply] = useState<MessageDto | null>(null);
   const [action, setAction] = useState<MessageDto | null>(null);
@@ -52,6 +77,33 @@ export default function ChatRoomScreen() {
   const isReading = useRef(false);
   isReading.current = focused && foreground && atBottom;
   const readOnly = !conversation.data || conversation.data.canSend === false;
+  const canMention = conversation.data?.type === 'GROUP' && !readOnly;
+  const projectId = conversation.data?.projectId ?? '';
+  const members = useMembers(canMention ? projectId : '');
+  const tasks = useQuery({
+    queryKey: ['tasks', projectId],
+    queryFn: () => tasksApi.list(projectId),
+    enabled: canMention && Boolean(activeMention) && Boolean(projectId),
+    staleTime: 30000,
+  });
+  const mentionOptions = useMemo(() => {
+    if (!activeMention || !canMention) return [];
+    const query = fold(activeMention.query);
+    const options: MentionOption[] = [];
+    if (!query || fold(STR.chat.mentionEveryone).includes(query) || 'everyone'.includes(query)) {
+      options.push({ key: 'everyone', kind: 'everyone', label: STR.chat.mentionEveryone, insert: '@everyone ', description: STR.chat.mentionEveryoneHint, icon: 'account-group' });
+    }
+    (members.data ?? [])
+      .filter((member) => member.userId !== user?.id)
+      .filter((member) => !query || fold(member.fullName).includes(query))
+      .slice(0, 8)
+      .forEach((member) => options.push({ key: `user-${member.userId}`, kind: 'user', id: member.userId, label: member.fullName, insert: `@${member.fullName} `, description: STR.chat.mentionMember, icon: 'account' }));
+    (tasks.data ?? [])
+      .filter((task) => !query || fold(task.title).includes(query))
+      .slice(0, 8)
+      .forEach((task) => options.push({ key: `task-${task.id}`, kind: 'task', id: task.id, label: task.title, insert: `@${task.title} `, description: STR.chat.mentionTask, icon: 'clipboard-text-outline' }));
+    return options;
+  }, [activeMention, canMention, members.data, tasks.data, user?.id]);
   const chronological = useMemo(() => [...(messages.data?.pages ?? [])].reverse().flat(), [messages.data]);
   const display = useMemo(() => [...chronological].reverse(), [chronological]);
   const byId = useMemo(() => new Map(chronological.map((message) => [message.id, message])), [chronological]);
@@ -128,17 +180,46 @@ export default function ChatRoomScreen() {
     onError: (error) => show(normalizeError(error).message),
   });
 
+  function syncMention(value: string, cursor: number) {
+    const end = Math.max(0, Math.min(cursor, value.length));
+    const match = value.slice(0, end).match(/@([^\s@]*)$/);
+    setActiveMention(match ? { start: end - match[0].length, end, query: match[1] } : null);
+  }
+
+  function handleTextChange(value: string) {
+    setText(value);
+    syncMention(value, value.length);
+  }
+
+  function applyMention(option: MentionOption) {
+    if (!activeMention) return;
+    const next = `${text.slice(0, activeMention.start)}${option.insert}${text.slice(activeMention.end)}`;
+    setText(next);
+    setMentions((current) => [...current.filter((item) => item.key !== option.key), option]);
+    setActiveMention(null);
+  }
+
   async function onSend() {
     const content = text.trim();
     if ((!content && !files.length) || send.isPending || readOnly || !user || upload.isPending) return;
-    const fingerprint = JSON.stringify({ content, attachmentIds: files.map((file) => file.id), replyToId: reply?.id });
+    const usedMentions = mentions.filter((mention) => text.includes(mention.insert.trim()));
+    const mentionUserIds = usedMentions
+      .filter((mention) => mention.kind === 'user')
+      .map((mention) => mention.id)
+      .filter((id): id is string => Boolean(id));
+    const mentionTaskIds = usedMentions
+      .filter((mention) => mention.kind === 'task')
+      .map((mention) => mention.id)
+      .filter((id): id is string => Boolean(id));
+    const mentionEveryone = usedMentions.some((mention) => mention.kind === 'everyone');
+    const fingerprint = JSON.stringify({ content, attachmentIds: files.map((file) => file.id), replyToId: reply?.id, mentionUserIds, mentionTaskIds, mentionEveryone });
     if (receipt.current?.fingerprint !== fingerprint) receipt.current = { fingerprint, id: createClientMessageId() };
     const clientMessageId = receipt.current.id;
     const optimistic: MessageDto = { id: `local-${clientMessageId}`, conversationId: id, senderId: user.id, senderName: user.fullName, senderAvatarUrl: user.avatarUrl, senderAvatarKey: user.avatarKey, content, replyToId: reply?.id, clientMessageId, createdAt: new Date().toISOString(), attachments: files };
     upsertMessageToCache(cache, optimistic, id);
     try {
-      await send.mutateAsync({ content, replyToId: reply?.id, clientMessageId, attachmentIds: files.map((file) => file.id) });
-      setText(''); setFiles([]); setReply(null); receipt.current = null;
+      await send.mutateAsync({ content, replyToId: reply?.id, clientMessageId, attachmentIds: files.map((file) => file.id), mentionUserIds, mentionTaskIds, mentionEveryone });
+      setText(''); setFiles([]); setReply(null); setMentions([]); setActiveMention(null); receipt.current = null;
       list.current?.scrollToOffset({ offset: 0, animated: true }); setAtBottom(true); setIncoming(0);
     } catch (error) {
       removeMessageFromCache(cache, id, optimistic.id);
@@ -166,10 +247,27 @@ export default function ChatRoomScreen() {
       {reply ? <View style={styles.inline}><Text style={styles.flex} numberOfLines={2}>{STR.chat.replyingTo} {reply.senderName}: {reply.content}</Text><IconButton icon="close" accessibilityLabel={STR.chat.cancelReply} onPress={() => setReply(null)} /></View> : null}
       {files.length ? <ScrollView horizontal contentContainerStyle={styles.drafts}>{files.map((file) => <Chip key={file.id} onClose={() => removeUpload.mutate(file)} disabled={send.isPending || removeUpload.isPending}>{file.name}</Chip>)}</ScrollView> : null}
       {upload.isPending ? <Text style={styles.banner}>{STR.chat.uploading}</Text> : null}
+      {canMention && activeMention ? (
+        <Surface elevation={3} style={[styles.mentionPanel, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.mentionScroll}>
+            {mentionOptions.length ? mentionOptions.map((option) => (
+              <TouchableRipple key={option.key} onPress={() => applyMention(option)} style={[styles.mentionRow, { borderBottomColor: theme.colors.outlineVariant }]}>
+                <View style={styles.mentionRowContent}>
+                  <Icon source={option.icon} size={22} color={theme.colors.onSurfaceVariant} />
+                  <View style={styles.mentionLabel}>
+                    <Text variant="bodyMedium" numberOfLines={1}>{option.label}</Text>
+                    <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>{option.description}</Text>
+                  </View>
+                </View>
+              </TouchableRipple>
+            )) : <Text style={styles.mentionEmpty}>{members.isPending || tasks.isPending ? STR.chat.mentionLoading : STR.chat.mentionEmpty}</Text>}
+          </ScrollView>
+        </Surface>
+      ) : null}
       {readOnly ? <Text style={styles.banner}>{conversation.data?.sendBlockedReason ?? STR.common.permissionDenied}</Text> :
         <View style={[styles.composer, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant }]}>
           <IconButton icon="plus" accessibilityLabel={STR.chat.attach} disabled={send.isPending || upload.isPending} onPress={() => setAttachmentMenu(true)} />
-          <TextInput mode="flat" multiline dense placeholder={STR.chat.messagePlaceholder} value={text} onChangeText={setText} maxLength={4000} disabled={send.isPending} style={styles.input} underlineColor="transparent" activeUnderlineColor="transparent" />
+          <TextInput mode="flat" multiline dense placeholder={STR.chat.messagePlaceholder} value={text} onChangeText={handleTextChange} onSelectionChange={(event) => { if (activeMention) syncMention(text, event.nativeEvent.selection.end); }} maxLength={4000} disabled={send.isPending} style={styles.input} underlineColor="transparent" activeUnderlineColor="transparent" />
           <IconButton icon="emoticon-outline" accessibilityLabel={STR.chat.emoji} onPress={() => setEmoji(true)} disabled={send.isPending} />
           <IconButton icon="send" accessibilityLabel={STR.chat.send} mode="contained" onPress={() => void onSend()} disabled={send.isPending || upload.isPending || (!text.trim() && !files.length)} loading={send.isPending} />
         </View>}
@@ -197,5 +295,11 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md }, drafts: { gap: spacing.sm, padding: spacing.sm },
   composer: { flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.xs },
   input: { flex: 1, maxHeight: 140, backgroundColor: 'transparent' }, jump: { alignSelf: 'center', margin: spacing.sm },
+  mentionPanel: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, marginBottom: spacing.xs, marginHorizontal: spacing.sm, overflow: 'hidden' },
+  mentionScroll: { maxHeight: 260 },
+  mentionRow: { borderBottomWidth: StyleSheet.hairlineWidth },
+  mentionRowContent: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  mentionLabel: { flex: 1 },
+  mentionEmpty: { padding: spacing.md, textAlign: 'center' },
   reactions: { flexDirection: 'row', flexWrap: 'wrap' }, emoji: { fontSize: 24 },
 });

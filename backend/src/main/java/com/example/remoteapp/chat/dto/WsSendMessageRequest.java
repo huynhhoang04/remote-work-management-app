@@ -11,6 +11,10 @@ import java.util.UUID;
  * @param content         nội dung (1–4000)
  * @param replyToId       tin được trả lời
  * @param clientMessageId id client sinh để chống trùng
+ * @param attachmentIds   tệp đính kèm
+ * @param mentionUserIds  thành viên được nhắc
+ * @param mentionTaskIds  công việc được nhắc
+ * @param mentionEveryone nhắc mọi người trong kênh
  * @reference docs/plan-backend/02-danh-sach-api.md §12
  */
 public record WsSendMessageRequest(
@@ -22,5 +26,15 @@ public record WsSendMessageRequest(
 
         UUID replyToId,
         UUID clientMessageId,
-        @Size(max = 10) java.util.List<UUID> attachmentIds) {
+        @Size(max = 10) java.util.List<UUID> attachmentIds,
+        @Size(max = 20) java.util.List<UUID> mentionUserIds,
+        @Size(max = 20) java.util.List<UUID> mentionTaskIds,
+        Boolean mentionEveryone) {
+
+    /** @reference docs/plan-backend/02-danh-sach-api.md §12 */
+    public WsSendMessageRequest(UUID conversationId, String content, UUID replyToId,
+                                UUID clientMessageId, java.util.List<UUID> attachmentIds) {
+        this(conversationId, content, replyToId, clientMessageId, attachmentIds,
+                java.util.List.of(), java.util.List.of(), false);
+    }
 }

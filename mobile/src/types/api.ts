@@ -357,6 +357,9 @@ export interface SendMessagePayload {
   content: string;
   replyToId?: string | null;
   clientMessageId?: string | null;
+  mentionUserIds?: string[];
+  mentionTaskIds?: string[];
+  mentionEveryone?: boolean;
 }
 
 export interface ReactionDto { emojiKey: string; emoji: string; count: number; userIds: string[] }
