@@ -29,9 +29,9 @@ export function NavigationDrawer({ projectId, pathname, onProjectChange, onNavig
   return <SafeAreaView edges={railOnly ? ['top'] : ['top', 'bottom']} style={[styles.drawer, { backgroundColor: railOnly ? 'transparent' : theme.colors.navigationSurface }]}>
     <ScrollView style={[styles.rail, railOnly && styles.roundedRail, { backgroundColor: theme.colors.rail }, railOnly && styles.railOnly]} contentContainerStyle={styles.railItems} showsVerticalScrollIndicator={false}>
       <RailItem icon="message-text-outline" label={STR.navigation.allChats} selected={!active && pathname === '/chat'} badge={chats.reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onNavigate('/chat')} />
-      {recent.map((chat) => <RailItem key={chat.id} label={chat.name} avatar={<UserAvatar size={28} name={chat.name} avatarKey={chat.peerAvatarKey} />} badge={chat.unreadCount} selected={pathname === `/chat/${chat.id}`} onPress={() => onNavigate(`/chat/${chat.id}`)} />)}
+      {recent.map((chat) => <RailItem key={chat.id} label={chat.name} avatar={<UserAvatar size={layout.avatarSize} name={chat.name} avatarKey={chat.peerAvatarKey} />} badge={chat.unreadCount} selected={pathname === `/chat/${chat.id}`} onPress={() => onNavigate(`/chat/${chat.id}`)} />)}
       <View style={[styles.separator, { backgroundColor: theme.colors.divider }]} />
-      {projects.data?.map((project) => <RailItem key={project.id} label={project.name} avatar={<ProjectAvatar size={28} name={project.name} avatarKey={project.avatarKey} />} selected={project.id === projectId} badge={conversations.data?.filter((item) => item.projectId === project.id).reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onProjectChange(project.id)} />)}
+      {projects.data?.map((project) => <RailItem key={project.id} label={project.name} avatar={<ProjectAvatar size={layout.avatarSize} name={project.name} avatarKey={project.avatarKey} />} selected={project.id === projectId} badge={conversations.data?.filter((item) => item.projectId === project.id).reduce((total, item) => total + item.unreadCount, 0)} onPress={() => onProjectChange(project.id)} />)}
       <RailItem icon="plus" label={STR.navigation.addProject} onPress={() => onNavigate('/projects')} />
     </ScrollView>
     {!railOnly ? <View style={styles.body}>
