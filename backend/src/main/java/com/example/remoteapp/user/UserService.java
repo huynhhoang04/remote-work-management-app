@@ -78,6 +78,11 @@ public class UserService {
             user.setFullName(request.fullName().trim());
         }
         if (fields.contains("avatarUrl")) user.setAvatarUrl(clean(request.avatarUrl(), 500));
+        if (fields.contains("coverKey")) {
+            if (!com.example.remoteapp.common.AvatarPools.isValidProfileCover(request.coverKey()))
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Ảnh nền hồ sơ không hợp lệ");
+            user.setCoverKey(request.coverKey());
+        }
         if (fields.contains("aboutMe")) user.setAboutMe(clean(request.aboutMe(), 500));
         if (fields.contains("customStatus")) {
             user.setCustomStatus(clean(request.customStatus(), 100));

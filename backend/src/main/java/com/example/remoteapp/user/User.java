@@ -42,6 +42,10 @@ public class User extends BaseEntity {
     @Column(name = "avatar_key", nullable = false, length = 40)
     private String avatarKey = "user-1";
 
+    /** Key ảnh nền hồ sơ cá nhân. */
+    @Column(name = "cover_key", nullable = false, length = 40)
+    private String coverKey = "profile-1";
+
     @Column(name = "about_me", length = 500)
     private String aboutMe;
     @Column(name = "custom_status", length = 100)

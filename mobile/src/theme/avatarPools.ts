@@ -31,6 +31,13 @@ export const PROJECT_COVERS: ProjectCoverTheme[] = [
   { key: 'cover-6', label: 'Đội nhóm', icon: 'account-group-outline', colors: ['#1F3A4A', '#3D9BB8'] },
 ];
 
+export const PROFILE_COVERS: ProjectCoverTheme[] = [
+  { key: 'profile-1', label: 'Sáng tạo', icon: 'palette-outline', colors: ['#3A2C5E', '#7A5AF8'] },
+  { key: 'profile-2', label: 'Tập trung', icon: 'target', colors: ['#173F35', '#2E9E83'] },
+  { key: 'profile-3', label: 'Năng lượng', icon: 'lightning-bolt-outline', colors: ['#4A351B', '#D9822B'] },
+  { key: 'profile-4', label: 'Cân bằng', icon: 'leaf', colors: ['#1F3A4A', '#3D9BB8'] },
+];
+
 function hash(value: string): number {
   let result = 0;
   for (let index = 0; index < value.length; index += 1) {
@@ -60,4 +67,9 @@ export function projectAvatarColor(key?: string | null, seed?: string | null): s
 /** Ảnh nền dự án theo key; fallback cover-1. */
 export function projectCoverFor(key?: string | null): ProjectCoverTheme {
   return PROJECT_COVERS.find((cover) => cover.key === key) ?? PROJECT_COVERS[0];
+}
+
+/** Ảnh nền hồ sơ theo key; fallback profile-1. */
+export function profileCoverFor(key?: string | null): ProjectCoverTheme {
+  return PROFILE_COVERS.find((cover) => cover.key === key) ?? PROFILE_COVERS[0];
 }

@@ -484,6 +484,8 @@ export const STR = {
     avatarFailed: 'Không tải được ảnh đại diện',
     mySchedule: 'Lịch của tôi',
     myStats: 'Thống kê của tôi',
+    coverTitle: 'Ảnh nền hồ sơ',
+    coverHint: 'Chọn ảnh nền hiển thị trên trang cá nhân.',
     pushEnabled: 'Đã bật thông báo đẩy',
     pushDenied: 'Thông báo đẩy chưa được bật trên thiết bị',
   },

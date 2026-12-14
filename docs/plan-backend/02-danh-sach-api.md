@@ -276,9 +276,9 @@ Các mutation rule phát envelope REMINDER_CHANGED sau commit qua /topic/convers
 
 | Method | Path | Body/kết quả |
 |---|---|---|
-| GET | `/users/me` | DTO thêm `aboutMe`, `customStatus`, `statusExpiresAt`, `createdAt` |
-| PATCH | `/users/me` | `{fullName?,avatarUrl?,aboutMe?,customStatus?,statusExpiresAt?}`; trường bỏ giữ nguyên, null xóa trừ fullName |
-| GET | `/users/{id}/profile` | `{id,fullName,avatarUrl,aboutMe,customStatus,statusExpiresAt,createdAt}`; 403 `USER_PROFILE_FORBIDDEN` nếu không có quan hệ cho phép |
+| GET | `/users/me` | DTO thêm `aboutMe`, `customStatus`, `statusExpiresAt`, `createdAt`, `coverKey` |
+| PATCH | `/users/me` | `{fullName?,avatarUrl?,coverKey?,aboutMe?,customStatus?,statusExpiresAt?}`; trường bỏ giữ nguyên, null xóa trừ fullName; `coverKey` thuộc pool `profile-1..4` |
+| GET | `/users/{id}/profile` | `{id,fullName,avatarUrl,avatarKey,coverKey,aboutMe,customStatus,statusExpiresAt,createdAt}`; 403 `USER_PROFILE_FORBIDDEN` nếu không có quan hệ cho phép |
 | GET | `/users/me/notification-preferences` | `{pushEnabled:boolean}`; mặc định true |
 | PATCH | `/users/me/notification-preferences` | `{pushEnabled:boolean}` bắt buộc, trả lựa chọn mới |
 

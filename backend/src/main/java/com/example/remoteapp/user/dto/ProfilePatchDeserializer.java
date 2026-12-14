@@ -28,7 +28,8 @@ public class ProfilePatchDeserializer extends StdDeserializer<UpdateProfileReque
             catch (java.time.DateTimeException ex) { return context.reportInputMismatch(UpdateProfileRequest.class, "Hạn trạng thái không hợp lệ"); }
         }
         return new UpdateProfileRequest(value(node, "fullName", context), value(node, "avatarUrl", context),
-            value(node, "aboutMe", context), value(node, "customStatus", context), expiry, Set.copyOf(fields));
+            value(node, "coverKey", context), value(node, "aboutMe", context), value(node, "customStatus", context),
+            expiry, Set.copyOf(fields));
     }
     private String value(JsonNode node, String field, DeserializationContext context) throws IOException {
         JsonNode value = node.get(field);

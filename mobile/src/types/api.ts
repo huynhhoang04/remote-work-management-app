@@ -9,6 +9,7 @@ export interface UserDto {
   fullName: string;
   avatarUrl?: string | null;
   avatarKey?: string | null;
+  coverKey?: string | null;
   aboutMe?: string | null;
   customStatus?: string | null;
   statusExpiresAt?: string | null;
@@ -414,4 +415,4 @@ export interface ReminderOccurrenceDto {
 
 export interface NotificationPreferenceDto { pushEnabled: boolean }
 export type PublicProfileDto = Omit<UserDto, 'email'>;
-export interface UpdateProfilePayload { fullName?: string; avatarUrl?: string | null; aboutMe?: string | null; customStatus?: string | null; statusExpiresAt?: string | null }
+export interface UpdateProfilePayload { fullName?: string; avatarUrl?: string | null; coverKey?: string; aboutMe?: string | null; customStatus?: string | null; statusExpiresAt?: string | null }

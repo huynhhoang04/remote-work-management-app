@@ -650,3 +650,8 @@ Unique `(actor_id,client_request_id)`; indexes `(actor_id,created_at)` cho quota
 ## Flyway V16 — snapshot mention trên message
 
 `messages.mentions JSONB NULL`: snapshot `{everyone, users:[{id,name}], tasks:[{id,title,status}]}` tại thời điểm gửi. Null với tin cũ và tin bot. Không sửa V1–V15.
+
+
+## Flyway V17 — ảnh nền hồ sơ cá nhân
+
+`users.cover_key VARCHAR(40) NOT NULL DEFAULT 'profile-1'`; dữ liệu cũ backfill `profile-N` theo `md5(id)` (pool `profile-1`…`profile-4`). Đăng ký tài khoản chọn key ngẫu nhiên; `PATCH /users/me` chỉ nhận key hợp lệ trong pool. Không sửa V1–V16.

@@ -52,6 +52,7 @@
 
 **Implementation**
 - `UserService.updateProfile`, `changePassword`; avatar upload qua `StorageService` → trả `avatarUrl` (endpoint `GET /files/{id}`).
+- Ảnh nền hồ sơ: `users.cover_key` (V17) thuộc pool `profile-1`…`profile-4`, random khi đăng ký; `PATCH /users/me` nhận `coverKey` hợp lệ; mobile render nền ở trang cá nhân.
 
 ### A5. Device token (nền cho push)
 

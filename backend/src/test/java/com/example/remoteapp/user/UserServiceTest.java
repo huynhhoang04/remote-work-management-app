@@ -27,22 +27,28 @@ class UserServiceTest {
     private void exists() { when(users.findById(user.getId())).thenReturn(Optional.of(user)); }
     @Test void omittedFieldsPreserveWhileNullClears() {
         exists(); user.setAboutMe("About"); user.setCustomStatus("Busy"); user.setStatusExpiresAt(now.plusSeconds(300));
-        service.updateProfile(user.getId(), new UpdateProfileRequest(" New ", null, null, null, null, Set.of("fullName")));
+        service.updateProfile(user.getId(), new UpdateProfileRequest(" New ", null, null, null, null, null, Set.of("fullName")));
         assertThat(user.getFullName()).isEqualTo("New"); assertThat(user.getAboutMe()).isEqualTo("About"); assertThat(user.getStatusExpiresAt()).isEqualTo(now.plusSeconds(300));
-        service.updateProfile(user.getId(), new UpdateProfileRequest(null,null,null,null,null,Set.of("aboutMe","customStatus")));
+        service.updateProfile(user.getId(), new UpdateProfileRequest(null,null,null,null,null,null,Set.of("aboutMe","customStatus")));
         assertThat(user.getAboutMe()).isNull(); assertThat(user.getCustomStatus()).isNull(); assertThat(user.getStatusExpiresAt()).isNull();
     }
     @Test void changingStatusWithoutExpiryResetsOldExpiryAndExpiredResponseIsHidden() {
         exists(); user.setCustomStatus("Old"); user.setStatusExpiresAt(now.minusSeconds(1));
         assertThat(service.getProfile(user.getId()).customStatus()).isNull();
-        service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null," New ",null,Set.of("customStatus")));
+        service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null,null," New ",null,Set.of("customStatus")));
         assertThat(user.getCustomStatus()).isEqualTo("New"); assertThat(user.getStatusExpiresAt()).isNull();
     }
     @Test void rejectsEmptyNameLongTextAndPastExpiryEvenWithoutDtoValidation() {
         exists();
-        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest("  ",null,null,null,null,Set.of("fullName")))).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,"x".repeat(501),null,null,Set.of("aboutMe")))).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null,"Busy",now,Set.of("customStatus","statusExpiresAt")))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest("  ",null,null,null,null,null,Set.of("fullName")))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null,"x".repeat(501),null,null,Set.of("aboutMe")))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null,null,"Busy",now,Set.of("customStatus","statusExpiresAt")))).isInstanceOf(AppException.class);
+        verify(users,never()).save(any());
+    }
+    @Test void rejectsInvalidProfileCover() {
+        exists();
+        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,"profile-9",null,null,null,Set.of("coverKey")))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateProfile(user.getId(),new UpdateProfileRequest(null,null,null,null,null,null,Set.of("coverKey")))).isInstanceOf(AppException.class);
         verify(users,never()).save(any());
     }
     @Test void preferenceDefaultsTrueAndUsesAtomicUpsert() {

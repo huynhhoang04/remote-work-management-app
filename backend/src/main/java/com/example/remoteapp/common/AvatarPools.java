@@ -15,10 +15,12 @@ public final class AvatarPools {
     public static final int USER_AVATAR_COUNT = 8;
     public static final int PROJECT_AVATAR_COUNT = 8;
     public static final int PROJECT_COVER_COUNT = 6;
+    public static final int PROFILE_COVER_COUNT = 4;
 
     public static final List<String> USER_AVATARS = keys("user", USER_AVATAR_COUNT);
     public static final List<String> PROJECT_AVATARS = keys("project", PROJECT_AVATAR_COUNT);
     public static final List<String> PROJECT_COVERS = keys("cover", PROJECT_COVER_COUNT);
+    public static final List<String> PROFILE_COVERS = keys("profile", PROFILE_COVER_COUNT);
 
     private AvatarPools() {
     }
@@ -62,6 +64,27 @@ public final class AvatarPools {
      */
     public static boolean isValidCover(String key) {
         return key != null && PROJECT_COVERS.contains(key);
+    }
+
+    /**
+     * Chọn ngẫu nhiên một ảnh nền hồ sơ cá nhân.
+     *
+     * @return key ảnh nền hồ sơ
+     * @reference docs/plan-backend/02-danh-sach-api.md §3
+     */
+    public static String randomProfileCover() {
+        return pick(PROFILE_COVERS);
+    }
+
+    /**
+     * Kiểm tra key ảnh nền hồ sơ có thuộc pool hay không.
+     *
+     * @param key key ảnh nền hồ sơ
+     * @return true nếu hợp lệ
+     * @reference docs/plan-backend/02-danh-sach-api.md §3
+     */
+    public static boolean isValidProfileCover(String key) {
+        return key != null && PROFILE_COVERS.contains(key);
     }
 
     private static String pick(List<String> values) {

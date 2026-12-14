@@ -8,6 +8,7 @@ import { StateView } from '@/components/StateView';
 import { SkeletonList } from '@/components/SkeletonList';
 import { TabHeader } from '@/components/TabHeader';
 import { UserAvatar } from '@/components/EntityAvatar';
+import { ProfileCover } from '@/components/ProfileCover';
 import { useMe } from '@/features/profile/hooks';
 import { layout, radius, spacing } from '@/theme/tokens';
 import { STR } from '@/utils/constants';
@@ -30,7 +31,7 @@ export default function ProfileScreen() {
   return <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>{header}
     <ScrollView contentContainerStyle={styles.container}>
       <Surface elevation={0} style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-        <View style={[styles.banner, { backgroundColor: theme.colors.primaryContainer }]} />
+        <ProfileCover coverKey={user.coverKey} style={styles.banner} />
         <View style={styles.identity}>
           <UserAvatar size={80} name={user.fullName} avatarUrl={user.avatarUrl} avatarKey={user.avatarKey} />
           <Text variant="headlineSmall" style={styles.name}>{user.fullName}</Text>
