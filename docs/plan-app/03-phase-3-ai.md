@@ -11,7 +11,8 @@
 - Card AI:
   - header `TRỢ LÝ AI` + badge `AI`;
   - nội dung `answer`;
-  - bảng tiến độ (nếu có): `ScrollView` ngang, chỉ báo cuộn, hint “Vuốt ngang để xem hết bảng”;
+  - bảng tiến độ (nếu có): card AI không bọc `TouchableRipple`, `ScrollView` ngang,
+    chỉ báo cuộn, hint + nút mũi tên trái/phải; vuốt hoặc bấm nút đều xem hết bảng;
   - danh sách link: file đính kèm tải/chia sẻ, link ngoài mở bằng trình duyệt;
   - trạng thái `FAILED` hiện màu lỗi + thông báo thân thiện.
 - Token `@TroLyAI` trong tin user được tô màu giống màu AI.
